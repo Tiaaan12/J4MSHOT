@@ -17,7 +17,6 @@ function Newsletter({ subscribed, onSubscribe }: NewsletterProps) {
     <>
       <section
         className="block px-[9%] py-[65px] md:flex md:items-center md:justify-between md:px-[12%] md:py-[76px]"
-        id="gifting"
       >
         <div>
           <p className="mb-5 font-mono text-[10px] uppercase tracking-[0.15em]">

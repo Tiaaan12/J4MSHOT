@@ -18,8 +18,8 @@ index counts remain unverified.
   order status and cancellation always set payment status to `refunded`.
 - The frontend expected `orders.paymentId` even though the backend looked up
   payments by `orderId`.
-- Checkout uses atomic `$gte` inventory updates and an atomic promotion usage
-  guard. Order item name, image, price, and quantity snapshots are stored.
+- Checkout uses atomic `$gte` inventory updates. Order item name, image, price,
+  and quantity snapshots are stored.
 - Customer and admin endpoints resolve ownership through the authenticated
   user; admin routes require both authentication and the admin role.
 - The backend initially reported a TLS handshake failure, but direct diagnostics

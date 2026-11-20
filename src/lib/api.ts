@@ -68,7 +68,7 @@ export type AdminProduct = {
   color?: string
 }
 
-export async function createOrder(input: { items: unknown[]; paymentMethod: string; shippingAddress: object; promotionCode?: string }): Promise<{ order: unknown }> {
+export async function createOrder(input: { items: unknown[]; paymentMethod: string; shippingAddress: object }): Promise<{ order: unknown }> {
   return request('/api/orders', { method: 'POST', body: JSON.stringify(input) })
 }
 
@@ -138,63 +138,6 @@ export async function getCategories(): Promise<{ categories: CategoryItem[] }> {
   return request('/api/categories')
 }
 
-export type NotificationItem = {
-  _id: string
-  title: string
-  message: string
-  type: string
-  relatedOrderId?: string
-  isRead: boolean
-  createdAt: string
-}
-
-export async function getNotifications(): Promise<{ notifications: NotificationItem[] }> {
-  return request('/api/notifications')
-}
-
-export async function markNotificationRead(id: string): Promise<{ notification: NotificationItem }> {
-  return request(`/api/notifications/${id}/read`, { method: 'PATCH' })
-}
-
-export async function markAllNotificationsRead(): Promise<{ updated: boolean }> {
-  return request('/api/notifications/read-all', { method: 'PATCH' })
-}
-
-export type Promotion = {
-  _id?: string
-  name: string
-  description?: string
-  code: string
-  discountType: 'percentage' | 'fixed'
-  discountValue: number
-  minimumPurchase: number
-  maximumDiscount?: number
-  startDate: string
-  endDate: string
-  usageLimit: number
-  usageCount?: number
-  isActive: boolean
-}
-
-export async function validatePromotion(code: string): Promise<{ promotion: Promotion }> {
-  return request(`/api/promotions/validate/${encodeURIComponent(code)}`)
-}
-
-export async function getAdminPromotions(): Promise<{ promotions: Promotion[] }> {
-  return request('/api/admin/promotions')
-}
-
-export async function createPromotion(promotion: Omit<Promotion, '_id' | 'usageCount'>): Promise<{ promotion: Promotion }> {
-  return request('/api/admin/promotions', { method: 'POST', body: JSON.stringify(promotion) })
-}
-
-export async function updatePromotion(id: string, changes: Partial<Promotion>): Promise<{ promotion: Promotion }> {
-  return request(`/api/admin/promotions/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
-}
-
-export async function deactivatePromotion(id: string): Promise<{ promotion: Promotion }> {
-  return request(`/api/admin/promotions/${id}`, { method: 'DELETE' })
-}
 
 export type ReviewItem = {
   _id: string

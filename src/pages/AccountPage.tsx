@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import JAMSHOT from '../assets/jamshot.png'
 import { Link } from '../components/Link'
-import { getMyOrders, getSavedUser, getNotifications, markNotificationRead, markAllNotificationsRead, createReview, logOut, type CustomerOrder, type NotificationItem } from '../lib/api'
+import { getMyOrders, getSavedUser, createReview, logOut, type CustomerOrder } from '../lib/api'
 
 function AccountPage() {
   const currentUser = getSavedUser()
@@ -9,7 +9,6 @@ function AccountPage() {
   const [orders, setOrders] = useState<CustomerOrder[]>([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(Boolean(currentUser))
-  const [notifications, setNotifications] = useState<NotificationItem[]>([])
   const [reviewForms, setReviewForms] = useState<Record<string, { rating: number; comment: string }>>({})
   const [reviewMessages, setReviewMessages] = useState<Record<string, string>>({})
 
@@ -28,17 +27,11 @@ function AccountPage() {
     }
   }
 
-  const readNotification = async (id: string) => {
-    await markNotificationRead(id)
-    setNotifications((items) => items.map((item) => item._id === id ? { ...item, isRead: true } : item))
-  }
-
   useEffect(() => {
     if (!currentUserId) return
-    Promise.all([getMyOrders(), getNotifications()])
-      .then(([orderResult, notificationResult]) => {
+    getMyOrders()
+      .then((orderResult) => {
         setOrders(orderResult.orders)
-        setNotifications(notificationResult.notifications)
       })
       .catch((requestError: unknown) => setError(requestError instanceof Error ? requestError.message : 'Unable to load your orders.'))
       .finally(() => setLoading(false))
@@ -69,13 +62,6 @@ function AccountPage() {
             <strong className="mt-3 block">{currentUser.name}</strong>
             <p className="mt-1 break-all text-sm text-[#64736c]">{currentUser.email}</p>
             <p className="mt-4 inline-block rounded-full bg-[#edf3ef] px-3 py-1 text-xs capitalize">{currentUser.role}</p>
-            <div className="mt-6 border-t border-[#eee9df] pt-5">
-              <div className="flex items-center justify-between"><p className="text-xs uppercase tracking-wider text-[#7a847c]">Notifications</p><button onClick={() => { void markAllNotificationsRead().then(() => setNotifications((items) => items.map((item) => ({ ...item, isRead: true })))) }} className="text-[11px] font-bold text-[#e85d4a]">Mark all read</button></div>
-              <div className="mt-3 max-h-52 space-y-2 overflow-auto">
-                {notifications.length === 0 && <p className="text-xs text-[#7a847c]">No notifications yet.</p>}
-                {notifications.slice(0, 8).map((notification) => <button key={notification._id} onClick={() => void readNotification(notification._id)} className={`block w-full rounded-lg p-3 text-left ${notification.isRead ? 'bg-[#f7f3eb]' : 'bg-[#edf3ef]'}`}><strong className="block text-xs">{notification.title}</strong><span className="mt-1 block text-[11px] text-[#64736c]">{notification.message}</span></button>)}
-              </div>
-            </div>
           </aside>
           <section>
             <div className="mb-4 flex items-center justify-between"><h2 className="font-serif text-3xl">My orders</h2><span className="text-sm text-[#7a847c]">{orders.length} orders</span></div>

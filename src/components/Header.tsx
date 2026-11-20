@@ -43,7 +43,6 @@ function Header({
         <nav className={`absolute left-0 right-0 top-[68px] flex flex-col gap-0 border-b border-[#d7d2c8] bg-[#f7f3eb] ${menuOpen ? 'flex' : 'hidden'} md:static md:ml-[9%] md:flex md:flex-row md:gap-9 md:border-0 md:bg-transparent`}>
           <a className="border-b border-[#d7d2c8] px-[6%] py-[17px] text-[13px] no-underline hover:text-[#e85d4a] md:border-0 md:p-0" href="#shop">Shop all</a>
           <a className="border-b border-[#d7d2c8] px-[6%] py-[17px] text-[13px] no-underline hover:text-[#e85d4a] md:border-0 md:p-0" href="#story">Our story</a>
-          <a className="px-[6%] py-[17px] text-[13px] no-underline hover:text-[#e85d4a] md:p-0" href="#gifting">Gifting</a>
           {currentUser ? (
             <>
               {currentUser.role === 'admin' ? (

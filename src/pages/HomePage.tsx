@@ -108,13 +108,13 @@ function HomePage() {
     setSelectedProduct(product)
   }
 
-  const checkout = async (method: PaymentMethod, address: { line1: string; city: string; state: string; postalCode: string; country: string }, promotionCode?: string) => {
+  const checkout = async (method: PaymentMethod, address: { line1: string; city: string; state: string; postalCode: string; country: string }) => {
     if (!getSavedUser()) {
       window.location.href = '/login?return=/'
       return
     }
     try {
-      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address, promotionCode })
+      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address })
       await clearCart()
       setCartItems([])
       setCartOpen(false)

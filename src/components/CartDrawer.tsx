@@ -1,35 +1,20 @@
 import { useState } from 'react'
 import type { CartItem, PaymentMethod } from '../types/ecommerce'
 import Icon from './Icon'
-import { validatePromotion, type Promotion } from '../lib/api'
 
 type CartDrawerProps = {
   items: CartItem[]
   onClose: () => void
   onChangeQuantity: (productId: number | string, change: number) => void
-  onCheckout: (method: PaymentMethod, address: { line1: string; city: string; state: string; postalCode: string; country: string }, promotionCode?: string) => void
+  onCheckout: (method: PaymentMethod, address: { line1: string; city: string; state: string; postalCode: string; country: string }) => void
 }
 
 function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawerProps) {
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_on_delivery')
   const [address, setAddress] = useState({ line1: '', city: '', state: '', postalCode: '', country: '' })
-  const [promotionCode, setPromotionCode] = useState('')
-  const [promotion, setPromotion] = useState<Promotion | null>(null)
-  const [promotionError, setPromotionError] = useState('')
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
   const shipping = subtotal >= 45 || subtotal === 0 ? 0 : 6
   const total = subtotal + shipping
-
-  const applyPromotion = async () => {
-    setPromotionError('')
-    try {
-      const result = await validatePromotion(promotionCode)
-      setPromotion(result.promotion)
-    } catch (error) {
-      setPromotion(null)
-      setPromotionError(error instanceof Error ? error.message : 'Promotion is unavailable.')
-    }
-  }
 
   return (
     <div className="fixed inset-0 z-30 bg-[#193b36]/50" role="dialog" aria-modal="true" aria-label="Shopping bag">
@@ -57,12 +42,6 @@ function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawer
           <div className="flex justify-between text-sm"><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
           <div className="mt-2 flex justify-between text-sm text-[#64736c]"><span>Shipping</span><span>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</span></div>
           <div className="mt-4 flex justify-between font-serif text-xl"><span>Total</span><strong>${total.toFixed(2)}</strong></div>
-          <div className="mt-4 flex gap-2">
-            <input value={promotionCode} onChange={(event) => setPromotionCode(event.target.value.toUpperCase())} placeholder="Promotion code" className="min-w-0 flex-1 rounded border border-[#d7d2c8] bg-white p-3 text-sm" />
-            <button type="button" onClick={() => void applyPromotion()} className="rounded border border-[#193b36] px-3 text-xs font-bold">Apply</button>
-          </div>
-          {promotionError && <p className="mt-2 text-xs text-red-700">{promotionError}</p>}
-          {promotion && <p className="mt-2 text-xs text-green-700">{promotion.code} applied when you place the order.</p>}
           <label className="mt-5 block text-xs font-bold uppercase tracking-wider">Payment option
             <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)} className="mt-2 w-full rounded border border-[#d7d2c8] bg-white p-3 text-sm font-normal normal-case tracking-normal">
               <option value="card">Credit / debit card</option><option value="paypal">PayPal</option><option value="cash_on_delivery">Cash on delivery</option>
@@ -76,7 +55,7 @@ function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawer
             <input required aria-label="Postal code" placeholder="Postal code" value={address.postalCode} onChange={(event) => setAddress({ ...address, postalCode: event.target.value })} className="rounded border border-[#d7d2c8] bg-white p-3 text-sm" />
             <input required aria-label="Country" placeholder="Country" value={address.country} onChange={(event) => setAddress({ ...address, country: event.target.value })} className="rounded border border-[#d7d2c8] bg-white p-3 text-sm" />
           </div>
-          <button disabled={items.length === 0 || Object.values(address).some((value) => !value.trim())} onClick={() => onCheckout(paymentMethod, address, promotion?.code)} className="mt-4 w-full bg-[#e85d4a] p-4 text-sm font-bold text-white transition hover:bg-[#193b36] disabled:cursor-not-allowed disabled:opacity-40">Place order</button>
+          <button disabled={items.length === 0 || Object.values(address).some((value) => !value.trim())} onClick={() => onCheckout(paymentMethod, address)} className="mt-4 w-full bg-[#e85d4a] p-4 text-sm font-bold text-white transition hover:bg-[#193b36] disabled:cursor-not-allowed disabled:opacity-40">Place order</button>
         </div>
       </aside>
     </div>

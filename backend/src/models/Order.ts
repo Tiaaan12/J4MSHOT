@@ -41,17 +41,6 @@ const orderSchema = new mongoose.Schema(
       default: [],
       _id: false,
     },
-    discount: {
-      type: {
-        promotionId: { type: mongoose.Schema.Types.ObjectId, ref: 'Promotion' },
-        code: { type: String, trim: true, uppercase: true },
-        discountType: { type: String, enum: ['percentage', 'fixed'] },
-        discountValue: { type: Number, min: 0 },
-        amount: { type: Number, min: 0, default: 0 },
-      },
-      default: undefined,
-      _id: false,
-    },
   },
   { timestamps: true },
 )
