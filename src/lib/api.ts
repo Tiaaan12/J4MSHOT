@@ -55,6 +55,21 @@ export type AdminOrder = {
   createdAt: string
 }
 
+export type CustomerProfile = {
+  name: string
+  email: string
+  phone?: string
+  addresses?: Array<{ line1: string; city: string; state: string; postalCode: string; country: string }>
+}
+
+export async function getMyProfile(): Promise<{ user: CustomerProfile | null }> {
+  return request('/api/auth/me')
+}
+
+export async function updateMyProfile(changes: { name?: string; phone?: string }): Promise<{ customer: CustomerProfile }> {
+  return request('/api/auth/me/profile', { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
 export type AdminProduct = {
   _id: string
   name: string
@@ -68,7 +83,12 @@ export type AdminProduct = {
   color?: string
 }
 
-export async function createOrder(input: { items: unknown[]; paymentMethod: string; shippingAddress: object }): Promise<{ order: unknown }> {
+export async function createOrder(input: {
+  items: unknown[]
+  paymentMethod: string
+  shippingAddress: object
+  paymentDetails?: { cardNumber?: string; email?: string }
+}): Promise<{ order: unknown }> {
   return request('/api/orders', { method: 'POST', body: JSON.stringify(input) })
 }
 
@@ -90,6 +110,10 @@ export type CustomerOrder = {
 
 export async function getMyOrders(): Promise<{ orders: CustomerOrder[] }> {
   return request('/api/orders/me')
+}
+
+export async function payCashOnDelivery(orderId: string): Promise<{ payment: { status: string; method: string } }> {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/pay-cod`, { method: 'POST' })
 }
 
 export async function updateAdminOrder(id: string, fulfillmentStatus: AdminOrder['fulfillmentStatus']): Promise<{ order: AdminOrder }> {
@@ -144,7 +168,7 @@ export type ReviewItem = {
   rating: number
   comment: string
   images: string[]
-  status: 'pending' | 'approved' | 'rejected'
+  status: 'approved'
   isVerifiedPurchase: boolean
   customerId?: { name: string }
   productId?: { name: string }

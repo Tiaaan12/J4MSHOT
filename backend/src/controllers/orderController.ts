@@ -25,7 +25,7 @@ export async function listOwnOrders(_request: Request, response: Response, next:
 export async function createOrder(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
-    const { items, paymentMethod, shippingAddress } = request.body as Record<string, unknown>
+    const { items, paymentMethod, shippingAddress, paymentDetails } = request.body as Record<string, unknown>
     if (!Array.isArray(items) || items.length === 0) {
       response.status(400).json({ message: 'A valid cart is required.' })
       return
@@ -37,6 +37,27 @@ export async function createOrder(request: Request, response: Response, next: Ne
     if (typeof paymentMethod !== 'string' || !['card', 'paypal', 'cash_on_delivery'].includes(paymentMethod)) {
       response.status(400).json({ message: 'A valid payment method is required.' })
       return
+    }
+    const paymentInfo = paymentDetails && typeof paymentDetails === 'object'
+      ? paymentDetails as Record<string, unknown>
+      : {}
+    let transactionReference: string | undefined
+    if (paymentMethod === 'card') {
+      const cardNumber = typeof paymentInfo.cardNumber === 'string' ? paymentInfo.cardNumber.replace(/\D/g, '') : ''
+      if (!/^\d{16}$/.test(cardNumber)) {
+        response.status(400).json({ message: 'A valid 16-digit card number is required.' })
+        return
+      }
+      const lastFour = cardNumber.slice(-4)
+      transactionReference = `CARD-****${lastFour}-${randomBytes(3).toString('hex').toUpperCase()}`
+    }
+    if (paymentMethod === 'paypal') {
+      const email = typeof paymentInfo.email === 'string' ? paymentInfo.email.trim() : ''
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        response.status(400).json({ message: 'A valid PayPal email is required.' })
+        return
+      }
+      transactionReference = `PAYPAL-${randomBytes(5).toString('hex').toUpperCase()}`
     }
     const address = shippingAddress as Record<string, unknown>
     if (!['line1', 'city', 'state', 'postalCode', 'country'].every((field) => typeof address[field] === 'string' && String(address[field]).trim().length > 0)) {
@@ -89,7 +110,14 @@ export async function createOrder(request: Request, response: Response, next: Ne
       }
       const orderNumber = `JAM-${Date.now().toString().slice(-8)}-${randomBytes(3).toString('hex').toUpperCase()}`
       const [order] = await Order.create([{ orderNumber, customerId: customer._id, items: orderItems, subtotal: Math.round(subtotal * 100) / 100, shipping, total, shippingAddress: address, fulfillmentStatus: 'pending', statusHistory: [{ status: 'pending', changedAt: new Date() }] }], { session })
-      await Payment.create([{ orderId: order._id, method: paymentMethodTyped, status: 'pending', amount: total }], { session })
+      await Payment.create([{
+        orderId: order._id,
+        method: paymentMethodTyped,
+        status: paymentMethodTyped === 'cash_on_delivery' ? 'pending' : 'paid',
+        amount: total,
+        transactionReference,
+        paidAt: paymentMethodTyped === 'cash_on_delivery' ? undefined : new Date(),
+      }], { session })
       createdOrderId = order._id.toString()
       createdStatus = order.fulfillmentStatus
     })
@@ -102,10 +130,26 @@ export async function createOrder(request: Request, response: Response, next: Ne
 
 export async function listAllOrders(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
-    const orders = await Order.find().populate('customerId', 'name email phone addresses').sort({ createdAt: -1 }).lean().exec()
+    const orders = await Order.find()
+      .populate({
+        path: 'customerId',
+        select: 'phone addresses userId',
+        populate: { path: 'userId', select: 'name email' },
+      })
+      .sort({ createdAt: -1 })
+      .lean()
+      .exec()
     const payments = await Payment.find({ orderId: { $in: orders.map((order) => order._id) } }).lean().exec()
     const paymentByOrder = new Map(payments.map((payment) => [payment.orderId.toString(), payment]))
-    response.json({ orders: orders.map((order) => ({ ...order, payment: paymentByOrder.get(order._id.toString()) ?? null })) })
+    response.json({
+      orders: orders.map((order) => {
+        const customer = order.customerId as unknown as { phone?: string; addresses?: unknown[]; userId?: { name?: string; email?: string } } | null
+        const flattenedCustomer = customer
+          ? { name: customer.userId?.name ?? 'Customer', email: customer.userId?.email ?? '', phone: customer.phone, addresses: customer.addresses }
+          : null
+        return { ...order, customerId: flattenedCustomer, payment: paymentByOrder.get(order._id.toString()) ?? null }
+      }),
+    })
   } catch (error: unknown) {
     next(error)
   }
@@ -170,6 +214,51 @@ export async function updatePaymentStatus(request: Request, response: Response, 
     }
     payment.status = status as typeof payment.status
     payment.paidAt = status === 'paid' ? new Date() : undefined
+    await payment.save()
+    response.json({ payment })
+  } catch (error: unknown) {
+    next(error)
+  }
+}
+
+export async function payCashOnDelivery(request: Request, response: Response, next: NextFunction): Promise<void> {
+  try {
+    const user = response.locals.user as { id: string }
+    const orderId = String(request.params.id)
+    if (!mongoose.isValidObjectId(orderId)) {
+      response.status(400).json({ message: 'Invalid order ID.' })
+      return
+    }
+    const customer = await Customer.findOne({ userId: user.id }).exec()
+    if (!customer) {
+      response.status(404).json({ message: 'Customer profile not found.' })
+      return
+    }
+    const order = await Order.findOne({ _id: orderId, customerId: customer._id }).exec()
+    if (!order) {
+      response.status(404).json({ message: 'Order not found.' })
+      return
+    }
+    if (order.fulfillmentStatus !== 'delivered') {
+      response.status(409).json({ message: 'COD payment is available after delivery.' })
+      return
+    }
+    const payment = await Payment.findOne({ orderId: order._id }).exec()
+    if (!payment) {
+      response.status(404).json({ message: 'Payment not found for this order.' })
+      return
+    }
+    if (payment.method !== 'cash_on_delivery') {
+      response.status(409).json({ message: 'This order is not cash on delivery.' })
+      return
+    }
+    if (payment.status === 'paid') {
+      response.json({ payment })
+      return
+    }
+    payment.status = 'paid'
+    payment.paidAt = new Date()
+    payment.transactionReference = `COD-PAID-${randomBytes(4).toString('hex').toUpperCase()}`
     await payment.save()
     response.json({ payment })
   } catch (error: unknown) {

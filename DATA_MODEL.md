@@ -9,8 +9,8 @@ collections. Cart items and order items remain embedded.
 | Collection | Status | Purpose |
 |---|---|---|
 | `users` | Implemented | Shared authentication identity and role |
-| `customers` | Implemented | Customer profile and embedded addresses |
-| `admins` | Implemented | Admin profile linked to a user |
+| `customers` | Implemented | Customer contact details and addresses; linked to canonical user |
+| `admins` | Implemented | Admin profile role linked to canonical user |
 | `categories` | Implemented | Product category lookup |
 | `products` | Implemented | Product, inventory, status, and category |
 | `carts` | Implemented | One active cart per customer |
@@ -124,7 +124,7 @@ erDiagram
     string comment
     string[] images
     boolean isVerifiedPurchase
-    enum status "pending|approved|rejected"
+    enum status "approved"
   }
 ```
 
@@ -150,9 +150,10 @@ Cart updates do not create an order or change inventory. Checkout recalculates
 subtotal, shipping, and total from database records.
 
 Payment and fulfillment status are separate:
-- Card/PayPal checkout starts `pending` until provider integration or admin
-  confirmation; cash on delivery also starts `pending`.
-- Fulfillment status is `pending`, `paid`, `processing`, `shipped`, `delivered`,
+- Card/PayPal checkout is simulated and starts `paid`.
+- Cash on delivery starts `pending` and may be paid after fulfillment reaches
+  `delivered`.
+- Fulfillment status is `pending`, `processing`, `shipped`, `delivered`,
   or `cancelled`.
 - Cancellation restores inventory. Only authorized or paid payments become
   refunded; pending COD payments remain pending until collected.
@@ -161,9 +162,10 @@ Payment and fulfillment status are separate:
 
 Reviews require a customer profile and a matching purchased product in the
 submitted order. A unique index prevents duplicate customer/product/order
-reviews. Customer edits return a review to pending moderation. Administrators
-approve, reject, or return reviews to pending. Only approved reviews contribute
-to product rating averages.
+reviews. Reviews become available only when the order is delivered and the
+payment is paid; COD reviews unlock after the customer pays COD. Reviews are
+automatically approved and appear immediately on the product page. Customer
+edits remain approved and continue to contribute to product rating averages.
 
 ## Security and integrity
 

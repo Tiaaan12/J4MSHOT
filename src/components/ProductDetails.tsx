@@ -36,13 +36,36 @@ function ProductDetails({ product, onClose, onAddToCart }: ProductDetailsProps) 
           <h2 className="mt-3 font-serif text-4xl leading-none">{product.name}</h2>
           <p className="mt-5 text-sm leading-7 text-[#64736c]">{product.description}</p>
           <p className="mt-7 font-mono text-xl">${product.price.toFixed(2)}</p>
-          <button onClick={() => onAddToCart(product)} className="mt-7 flex w-full items-center justify-between bg-[#193b36] p-4 text-left text-sm font-bold text-white transition hover:bg-[#e85d4a]">
-            Add to bag <Icon name="arrow" className="size-5" />
+          {typeof product.inventory === 'number' && product.inventory < 1 && (
+            <div className="mt-5 rounded-2xl border border-red-100 bg-red-50 p-4 text-sm font-bold text-red-700">
+              Out of stock
+            </div>
+          )}
+          <button disabled={typeof product.inventory === 'number' && product.inventory < 1} onClick={() => onAddToCart(product)} className="mt-7 flex w-full cursor-pointer items-center justify-between bg-[#193b36] p-4 text-left text-sm font-bold text-white transition hover:bg-[#e85d4a] disabled:cursor-not-allowed disabled:bg-[#a9afa9]">
+            {typeof product.inventory === 'number' && product.inventory < 1 ? 'Sold out' : 'Add to bag'} <Icon name="arrow" className="size-5" />
           </button>
-          <p className="mt-4 text-center text-xs text-[#7a847c]">Checkout available with cash on delivery or demo card/PayPal status.</p>
+          <p className="mt-4 text-center text-xs text-[#7a847c]">Card and PayPal checkout are clearly marked simulations. Cash on delivery is recorded directly.</p>
           <div className="mt-6 border-t border-[#d7d2c8] pt-5">
-            <p className="text-sm font-bold">Reviews: {averageRating.toFixed(1)} / 5 ({reviewCount})</p>
-            {reviews.slice(0, 3).map((review) => <p key={review._id} className="mt-2 text-xs leading-5 text-[#64736c]"><strong>{review.rating}/5</strong> {review.comment}</p>)}
+            <div className="flex items-end justify-between">
+              <p className="text-sm font-bold">Customer reviews</p>
+              <p className="text-xs text-[#7a847c]">{averageRating.toFixed(1)} / 5 · {reviewCount} reviews</p>
+            </div>
+            <div className="mt-2 flex gap-1 text-[#f4b53f]" aria-label={`${averageRating.toFixed(1)} out of 5 stars`}>
+              {[1, 2, 3, 4, 5].map((star) => <span key={star}>{star <= Math.round(averageRating) ? '★' : '☆'}</span>)}
+            </div>
+            {reviews.slice(0, 5).map((review) => (
+              <div key={review._id} className="mt-4 border-t border-[#eee9df] pt-3">
+                <div className="flex items-center justify-between gap-3">
+                  <strong className="text-xs">{review.customerId?.name || 'Verified customer'}</strong>
+                  {review.isVerifiedPurchase && <span className="rounded-full bg-green-50 px-2 py-1 text-[9px] font-bold text-green-700">Verified purchase</span>}
+                </div>
+                <div className="mt-1 text-xs text-[#f4b53f]" aria-label={`${review.rating} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((star) => <span key={star}>{star <= review.rating ? '★' : '☆'}</span>)}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-[#64736c]">{review.comment}</p>
+              </div>
+            ))}
+            {reviews.length === 0 && <p className="mt-3 text-xs text-[#7a847c]">Be the first to review this flavor.</p>}
           </div>
         </div>
       </div>

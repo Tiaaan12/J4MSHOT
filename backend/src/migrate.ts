@@ -70,12 +70,18 @@ async function auditAndMigrate(): Promise<void> {
   const userIds = await User.distinct('_id') as mongoose.Types.ObjectId[]
   const customerIds = await Customer.distinct('_id') as mongoose.Types.ObjectId[]
   const orderIds = await Order.distinct('_id') as mongoose.Types.ObjectId[]
+  const removedCollectionNames = ['notifications', 'promotions']
+  const existingCollections = (await mongoose.connection.db?.listCollections({}, { nameOnly: true }).toArray()) ?? []
+  const existingRemovedCollections = existingCollections
+    .map((collection) => collection.name)
+    .filter((name) => removedCollectionNames.includes(name))
   const report: {
     mode: string
     legacyOrders: number
     duplicatePayments: number
     orphanCounts: Record<string, number>
     indexes: string[]
+    removedCollections: string[]
     backup?: string
   } = {
     mode: applyChanges ? 'apply' : 'dry-run',
@@ -91,10 +97,30 @@ async function auditAndMigrate(): Promise<void> {
       reviewsWithoutOrders: await mongoose.connection.collection('reviews').countDocuments({ orderId: { $nin: orderIds } }),
     },
     indexes: indexDefinitions.map((definition) => `${definition.collection.collectionName}.${definition.options.name}`),
+    removedCollections: existingRemovedCollections,
   }
 
   if (applyChanges) {
     const backup = await writeBackup('legacy-orders', legacySnapshots)
+    await mongoose.connection.collection('customers').updateMany({}, { $unset: { name: '' } })
+    await mongoose.connection.collection('admins').updateMany({}, { $unset: { name: '' } })
+    for (const collectionName of ['customers', 'admins']) {
+      const collection = mongoose.connection.collection(collectionName)
+      const indexes = await collection.listIndexes().toArray()
+      if (indexes.some((index) => index.name === 'email_1')) {
+        await collection.dropIndex('email_1')
+      }
+      await collection.updateMany({}, { $unset: { email: '' } })
+    }
+    await mongoose.connection.collection('reviews').updateMany(
+      { status: { $ne: 'approved' } },
+      { $set: { status: 'approved' } },
+    )
+    for (const collectionName of existingRemovedCollections) {
+      const documents = await mongoose.connection.collection(collectionName).find({}).toArray()
+      if (documents.length) await writeBackup(collectionName, documents)
+      await mongoose.connection.db!.dropCollection(collectionName)
+    }
     for (const order of legacyOrders) {
       const legacyPaymentId = order.paymentId
       const payment = legacyPaymentId && mongoose.isValidObjectId(legacyPaymentId)

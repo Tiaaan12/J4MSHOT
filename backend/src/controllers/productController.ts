@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import mongoose from 'mongoose'
 import { Product } from '../models/Product.js'
+import { Category } from '../models/Category.js'
 
 export async function listActiveProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
@@ -23,7 +24,7 @@ export async function listAdminProducts(_request: Request, response: Response, n
 export async function createProduct(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
-    const { name, description, price, categoryId, image, color, badge, inventory } = request.body as Record<string, unknown>
+    const { name, description, price, categoryId, category, image, color, badge, inventory } = request.body as Record<string, unknown>
     if (typeof name !== 'string' || typeof description !== 'string' || typeof price !== 'number') {
       response.status(400).json({ message: 'Name, description, and price are required.' })
       return
@@ -32,12 +33,21 @@ export async function createProduct(request: Request, response: Response, next: 
       response.status(400).json({ message: 'Price and inventory must be valid non-negative values.' })
       return
     }
-    if (!mongoose.isValidObjectId(String(categoryId))) {
+    let resolvedCategoryId = typeof categoryId === 'string' ? categoryId : ''
+    if (!mongoose.isValidObjectId(resolvedCategoryId) && typeof category === 'string' && category.trim()) {
+      const categoryRecord = await Category.findOne({ categoryName: category.trim(), isActive: true }).exec()
+      if (!categoryRecord) {
+        response.status(400).json({ message: 'A valid active category is required.' })
+        return
+      }
+      resolvedCategoryId = categoryRecord._id.toString()
+    }
+    if (!mongoose.isValidObjectId(resolvedCategoryId)) {
       response.status(400).json({ message: 'A valid category is required.' })
       return
     }
     const productData: Record<string, unknown> = {
-      name, description, price, categoryId,
+      name, description, price, categoryId: resolvedCategoryId,
       image: typeof image === 'string' ? image : '',
       color: typeof color === 'string' ? color : '#e85d4a',
       inventory: typeof inventory === 'number' ? inventory : 0,
@@ -62,6 +72,14 @@ export async function updateProduct(request: Request, response: Response, next: 
     const changes: Record<string, unknown> = {}
     for (const field of ['name', 'description', 'price', 'categoryId', 'image', 'color', 'badge', 'inventory', 'isActive']) {
       if (Object.prototype.hasOwnProperty.call(body, field)) changes[field] = body[field]
+    }
+    if (typeof body.category === 'string' && body.category.trim()) {
+      const categoryRecord = await Category.findOne({ categoryName: body.category.trim(), isActive: true }).exec()
+      if (!categoryRecord) {
+        response.status(400).json({ message: 'A valid active category is required.' })
+        return
+      }
+      changes.categoryId = categoryRecord._id
     }
     if (typeof changes.price === 'number' && (changes.price < 0 || !Number.isFinite(changes.price))) {
       response.status(400).json({ message: 'Price must be a non-negative number.' })

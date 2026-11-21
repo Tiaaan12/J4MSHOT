@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express'
 import mongoose from 'mongoose'
 import { Customer } from '../models/Customer.js'
 import { Order } from '../models/Order.js'
+import { Payment } from '../models/Order.js'
 import { Review } from '../models/Review.js'
 
 export async function listProductReviews(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -10,7 +11,7 @@ export async function listProductReviews(request: Request, response: Response, n
       response.status(400).json({ message: 'Invalid product ID.' })
       return
     }
-    const reviews = await Review.find({ productId: request.params.id, status: 'approved' })
+    const reviews = await Review.find({ productId: request.params.id })
       .populate('customerId', 'name')
       .sort({ createdAt: -1 })
       .lean()
@@ -52,6 +53,15 @@ export async function createProductReview(request: Request, response: Response, 
       response.status(403).json({ message: 'You can only review products purchased in this order.' })
       return
     }
+    if (order.fulfillmentStatus !== 'delivered') {
+      response.status(409).json({ message: 'Reviews are available only after the order is delivered.' })
+      return
+    }
+    const payment = await Payment.findOne({ orderId: order._id }).lean().exec()
+    if (!payment || payment.status !== 'paid') {
+      response.status(409).json({ message: 'Reviews are available only after the transaction is completed.' })
+      return
+    }
     const existing = await Review.findOne({ customerId: customer._id, productId: request.params.id, orderId: String(orderId) }).exec()
     if (existing) {
       response.status(409).json({ message: 'You have already reviewed this product for this order.' })
@@ -65,7 +75,7 @@ export async function createProductReview(request: Request, response: Response, 
       comment: comment.trim(),
       images: Array.isArray(images) ? images : [],
       isVerifiedPurchase: true,
-      status: 'pending',
+      status: 'approved',
     })
     response.status(201).json({ review })
   } catch (error: unknown) {
@@ -92,7 +102,7 @@ export async function updateOwnReview(request: Request, response: Response, next
     if (Array.isArray(body.images) && body.images.length <= 5 && body.images.every((image) => typeof image === 'string' && image.length <= 2048 && /^https?:\/\/|^\/src\/assets\/|^\/assets\//.test(image))) changes.images = body.images
     const review = await Review.findOneAndUpdate(
       { _id: request.params.id, customerId: customer._id },
-      { ...changes, status: 'pending' },
+      changes,
       { new: true, runValidators: true },
     ).exec()
     if (!review) {
@@ -144,8 +154,8 @@ export async function setReviewStatus(request: Request, response: Response, next
       return
     }
     const { status } = request.body as { status?: unknown }
-    if (!['pending', 'approved', 'rejected'].includes(String(status))) {
-      response.status(400).json({ message: 'Invalid review status.' })
+    if (String(status) !== 'approved') {
+      response.status(400).json({ message: 'Reviews are automatically approved and cannot be rejected.' })
       return
     }
     const review = await Review.findByIdAndUpdate(request.params.id, { status: String(status) }, { new: true, runValidators: true }).exec()

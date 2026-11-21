@@ -9,6 +9,7 @@
     "server:dev": "tsx watch backend/src/server.ts",
     "seed": "tsx backend/src/seed.ts",
     "migrate": "tsx backend/src/migrate.ts",
+    "cleanup": "tsx backend/src/cleanup.ts",
     "backend:typecheck": "tsc -p backend/tsconfig.json",
     "build": "tsc -b && vite build",
     "lint": "eslint .",

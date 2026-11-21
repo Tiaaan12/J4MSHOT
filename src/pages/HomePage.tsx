@@ -25,6 +25,7 @@ function HomePage() {
   const [subscribed, setSubscribed] = useState(false)
   const [databaseProducts, setDatabaseProducts] = useState<Product[]>([])
   const [categories, setCategories] = useState<CategoryItem[]>([])
+  const [outOfStockProduct, setOutOfStockProduct] = useState<Product | null>(null)
 
   useEffect(() => {
     Promise.all([getPublicProducts(), getCategories(), getSavedUser() ? getCart() : Promise.resolve({ cart: { items: [] } })])
@@ -41,6 +42,7 @@ function HomePage() {
             color: product.color || localProduct?.color || '#f4a45b',
             image: localProduct?.image || product.image || '',
             badge: product.badge,
+            inventory: product.inventory,
           }
         })
         setDatabaseProducts(availableDatabaseProducts)
@@ -56,6 +58,32 @@ function HomePage() {
       .catch(() => undefined)
   }, [])
 
+  useEffect(() => {
+    const refreshCatalog = async () => {
+      try {
+        const productResult = await getPublicProducts()
+        setDatabaseProducts(productResult.products.map((product) => {
+          const localProduct = products.find((item) => item.name === product.name)
+          return {
+            id: product._id,
+            name: product.name,
+            description: product.description,
+            price: product.price,
+            category: product.category,
+            color: product.color || localProduct?.color || '#f4a45b',
+            image: localProduct?.image || product.image || '',
+            badge: product.badge,
+            inventory: product.inventory,
+          }
+        }))
+      } catch {
+        // Keep the last successful catalog snapshot available offline.
+      }
+    }
+    const timer = window.setInterval(refreshCatalog, 15000)
+    return () => window.clearInterval(timer)
+  }, [])
+
   const visibleProducts = useMemo(
     () => {
       const availableProducts = databaseProducts.length > 0 ? databaseProducts : products
@@ -64,7 +92,8 @@ function HomePage() {
           activeCategory === 'All jams' || product.category === activeCategory
         const matchesQuery = product.name
           .toLowerCase()
-          .includes(query.toLowerCase())
+          .includes(query.toLowerCase()) ||
+          product.category.toLowerCase().includes(query.toLowerCase())
 
         return matchesCategory && matchesQuery
       })
@@ -77,8 +106,17 @@ function HomePage() {
       window.location.href = '/login?return=/'
       return
     }
+    const availableInventory = typeof product.inventory === 'number' ? product.inventory : 1
+    if (availableInventory < 1) {
+      setCheckoutMessage('This flavor is currently sold out.')
+      return
+    }
     setCartItems((items) => {
       const existing = items.find((item) => item.product.id === product.id)
+      if (existing && existing.quantity >= availableInventory) {
+        setCheckoutMessage(`Only ${availableInventory} in stock.`)
+        return items
+      }
       const nextItems = existing
         ? items.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item)
         : [...items, { product, quantity: 1 }]
@@ -92,6 +130,13 @@ function HomePage() {
 
   const changeQuantity = (productId: number | string, change: number) => {
     setCartItems((items) => {
+      if (change > 0) {
+        const selected = items.find((item) => item.product.id === productId)
+        if (selected && typeof selected.product.inventory === 'number' && selected.quantity >= selected.product.inventory) {
+          setCheckoutMessage(`Only ${selected.product.inventory} in stock.`)
+          return items
+        }
+      }
       const nextItems = items.map((item) => item.product.id === productId ? { ...item, quantity: item.quantity + change } : item).filter((item) => item.quantity > 0)
       if (getSavedUser()) {
         void saveCart(nextItems.map((item) => ({ productId: item.product.id, quantity: item.quantity })))
@@ -105,20 +150,43 @@ function HomePage() {
       window.location.href = '/login?return=/'
       return
     }
+    if (typeof product.inventory === 'number' && product.inventory < 1) {
+      setOutOfStockProduct(product)
+      return
+    }
     setSelectedProduct(product)
   }
 
-  const checkout = async (method: PaymentMethod, address: { line1: string; city: string; state: string; postalCode: string; country: string }) => {
+  const checkout = async (
+    method: PaymentMethod,
+    address: { line1: string; city: string; state: string; postalCode: string; country: string },
+    paymentDetails?: { cardNumber?: string; email?: string },
+  ) => {
     if (!getSavedUser()) {
       window.location.href = '/login?return=/'
       return
     }
     try {
-      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address })
+      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address, paymentDetails })
       await clearCart()
       setCartItems([])
       setCartOpen(false)
       setCheckoutMessage('Order placed successfully.')
+      const refreshedCatalog = await getPublicProducts()
+      setDatabaseProducts(refreshedCatalog.products.map((product) => {
+        const localProduct = products.find((item) => item.name === product.name)
+        return {
+          id: product._id,
+          name: product.name,
+          description: product.description,
+          price: product.price,
+          category: product.category,
+          color: product.color || localProduct?.color || '#f4a45b',
+          image: localProduct?.image || product.image || '',
+          badge: product.badge,
+          inventory: product.inventory,
+        }
+      }))
     } catch (error) {
       setCheckoutMessage(error instanceof Error ? error.message : 'Unable to place your order.')
     }
@@ -160,6 +228,19 @@ function HomePage() {
       </main>
       <Footer />
       {selectedProduct && <ProductDetails product={selectedProduct} onClose={() => setSelectedProduct(null)} onAddToCart={(product) => { addToCart(product); setSelectedProduct(null); setCartOpen(true) }} />}
+      {outOfStockProduct && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/60 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Out of stock">
+          <div className="w-full max-w-sm rounded-[28px] bg-[#f7f3eb] p-7 text-center shadow-2xl">
+            <div className="mx-auto grid size-20 place-items-center overflow-hidden rounded-full" style={{ backgroundColor: outOfStockProduct.color }}>
+              <img src={outOfStockProduct.image} alt={outOfStockProduct.name} className="size-16 object-contain mix-blend-multiply" />
+            </div>
+            <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#e85d4a]">Temporarily unavailable</p>
+            <h2 className="mt-2 font-serif text-3xl">Out of stock</h2>
+            <p className="mt-3 text-sm leading-6 text-[#64736c]">{outOfStockProduct.name} is currently sold out. The seller can restock it from the product dashboard.</p>
+            <button onClick={() => setOutOfStockProduct(null)} className="mt-6 w-full cursor-pointer rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#e85d4a]">Continue browsing</button>
+          </div>
+        </div>
+      )}
       {cartOpen && <CartDrawer items={cartItems} onClose={() => setCartOpen(false)} onChangeQuantity={changeQuantity} onCheckout={checkout} />}
       {checkoutMessage && <div className="fixed bottom-5 left-1/2 z-40 w-[min(90%,520px)] -translate-x-1/2 bg-[#193b36] p-4 text-center text-sm text-white shadow-xl">{checkoutMessage}<button onClick={() => setCheckoutMessage('')} className="ml-3 text-[#f4c85a] underline">Dismiss</button></div>}
     </div>

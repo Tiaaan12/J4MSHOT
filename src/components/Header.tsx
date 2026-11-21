@@ -67,12 +67,12 @@ function Header({
             <Icon name="search" className="size-5" />
           </button>
           <button
-            className="flex items-center gap-[5px] border-0 bg-transparent p-1 text-xs"
+            className="flex items-center gap-2 rounded-full border border-transparent bg-white/70 px-2.5 py-2 text-xs shadow-sm transition hover:border-[#e85d4a]/30 hover:bg-white"
             onClick={onOpenCart}
             aria-label={`Shopping bag with ${cartCount} items`}
           >
-            <Icon name="bag" className="size-5" />
-            <span className="grid size-[17px] place-items-center rounded-full bg-[#e85d4a] text-[10px] text-white">{cartCount}</span>
+            <Icon name="bag" className="size-6 md:size-7" />
+            <span className="grid size-[19px] place-items-center rounded-full bg-[#e85d4a] text-[10px] font-bold text-white">{cartCount}</span>
           </button>
         </div>
       </header>
@@ -84,7 +84,7 @@ function Header({
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             className="flex-1 border-0 bg-transparent text-sm outline-0"
-            placeholder="Search our pantry..."
+            placeholder="Search flavor or category..."
           />
           <button className="border-0 bg-transparent p-1" onClick={onToggleSearch} aria-label="Close search">
             <Icon name="close" className="size-5" />

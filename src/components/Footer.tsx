@@ -8,7 +8,7 @@ function Footer() {
         <span>JAMSHOT</span>
       </a>
       <p className="order-3 m-0 w-full text-[11px] text-[#b7c0b9] md:order-none md:w-auto">Preserves for the present moment.</p>
-      <span className="text-[11px] text-[#b7c0b9]">© 2024 JAMSHOT Co.</span>
+      <span className="text-[11px] text-[#b7c0b9]">© 2026 JAMSHOT Co.</span>
     </footer>
   )
 }

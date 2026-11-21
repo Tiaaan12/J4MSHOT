@@ -7,4 +7,5 @@ export type Product = {
   color: string
   image: string
   badge?: string
+  inventory?: number
 }

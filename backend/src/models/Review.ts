@@ -9,7 +9,7 @@ const reviewSchema = new mongoose.Schema(
     comment: { type: String, required: true, trim: true, maxlength: 1000 },
     images: [{ type: String, maxlength: 2048 }],
     isVerifiedPurchase: { type: Boolean, default: true },
-    status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+    status: { type: String, enum: ['approved'], default: 'approved', index: true },
   },
   { timestamps: true },
 )

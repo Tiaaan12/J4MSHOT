@@ -97,18 +97,18 @@ async function seed() {
   const adminProfiles = await Admin.find({ userId: adminUser._id }).sort({ createdAt: 1 }).exec()
   if (adminProfiles.length > 1) await writeBackup('duplicate-admin-profiles', adminProfiles)
   if (adminProfiles[0]) {
-    await Admin.findByIdAndUpdate(adminProfiles[0]._id, { userId: adminUser._id, email: DEMO_ADMIN_EMAIL, name: 'Jamshot Admin' }, { new: true, runValidators: true }).exec()
+    await Admin.findByIdAndUpdate(adminProfiles[0]._id, { userId: adminUser._id }, { new: true, runValidators: true }).exec()
   } else {
-    await Admin.create({ userId: adminUser._id, email: DEMO_ADMIN_EMAIL, name: 'Jamshot Admin' })
+    await Admin.create({ userId: adminUser._id })
   }
   if (adminProfiles.length > 1) await Admin.deleteMany({ _id: { $in: adminProfiles.slice(1).map((item) => item._id) } }).exec()
 
   const customerProfiles = await Customer.find({ userId: customerUser._id }).sort({ createdAt: 1 }).exec()
   if (customerProfiles.length > 1) await writeBackup('duplicate-customer-profiles', customerProfiles)
   if (customerProfiles[0]) {
-    await Customer.findByIdAndUpdate(customerProfiles[0]._id, { userId: customerUser._id, email: DEMO_CUSTOMER_EMAIL, name: 'Jamshot Customer', addresses: customerProfiles[0].addresses }, { new: true, runValidators: true }).exec()
+    await Customer.findByIdAndUpdate(customerProfiles[0]._id, { userId: customerUser._id, addresses: customerProfiles[0].addresses }, { new: true, runValidators: true }).exec()
   } else {
-    await Customer.create({ userId: customerUser._id, email: DEMO_CUSTOMER_EMAIL, name: 'Jamshot Customer', addresses: [] })
+    await Customer.create({ userId: customerUser._id, addresses: [] })
   }
   if (customerProfiles.length > 1) {
     const duplicateIds = customerProfiles.slice(1).map((item) => item._id)

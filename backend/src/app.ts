@@ -16,7 +16,7 @@ export function createApp(clientOrigin: string) {
 
   app.use(helmet())
   app.use(cors({ origin: clientOrigin, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allowedHeaders: ['Content-Type', 'Authorization'] }))
-  app.use(express.json({ limit: '32kb' }))
+  app.use(express.json({ limit: '5mb' }))
 
   app.use('/api', healthRouter)
   app.use('/api', authRouter)
