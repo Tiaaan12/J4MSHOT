@@ -3,6 +3,15 @@ import mongoose from 'mongoose'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
 
+function normalizeBadge(value: unknown): 'Bestseller' | 'New' | 'Limited' | undefined {
+  if (typeof value !== 'string') return undefined
+  const normalized = value.trim().toLowerCase()
+  if (normalized === 'bestseller') return 'Bestseller'
+  if (normalized === 'new') return 'New'
+  if (normalized === 'limited') return 'Limited'
+  return undefined
+}
+
 export async function listActiveProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const products = await Product.find({ isActive: true }).populate('categoryId', 'categoryName').sort({ createdAt: 1 }).lean().exec()
@@ -31,21 +40,20 @@ export async function createProduct(request: Request, response: Response, next: 
     }
     if (price < 0 || !Number.isFinite(price) || (typeof inventory === 'number' && (!Number.isInteger(inventory) || inventory < 0))) {
       response.status(400).json({ message: 'Price and inventory must be valid non-negative values.' })
-      return
-    }
+      return }
     let resolvedCategoryId = typeof categoryId === 'string' ? categoryId : ''
     if (!mongoose.isValidObjectId(resolvedCategoryId) && typeof category === 'string' && category.trim()) {
-      const categoryRecord = await Category.findOne({ categoryName: category.trim(), isActive: true }).exec()
-      if (!categoryRecord) {
-        response.status(400).json({ message: 'A valid active category is required.' })
-        return
-      }
+      const categoryName = category.trim()
+      const categoryRecord = await Category.findOneAndUpdate(
+        { categoryName: { $regex: `^${categoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+        { $set: { isActive: true }, $setOnInsert: { categoryName } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      ).exec()
       resolvedCategoryId = categoryRecord._id.toString()
     }
     if (!mongoose.isValidObjectId(resolvedCategoryId)) {
       response.status(400).json({ message: 'A valid category is required.' })
-      return
-    }
+      return }
     const productData: Record<string, unknown> = {
       name, description, price, categoryId: resolvedCategoryId,
       image: typeof image === 'string' ? image : '',
@@ -53,13 +61,12 @@ export async function createProduct(request: Request, response: Response, next: 
       inventory: typeof inventory === 'number' ? inventory : 0,
       createdBy: user.id,
     }
-    if (typeof badge === 'string' && badge.trim()) productData.badge = badge
+    const normalizedBadge = normalizeBadge(badge)
+    if (normalizedBadge) productData.badge = normalizedBadge
     const product = await Product.create(productData)
     response.status(201).json({ product })
   } catch (error: unknown) {
-    next(error)
-  }
-}
+    next(error) }}
 
 export async function updateProduct(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
@@ -73,12 +80,18 @@ export async function updateProduct(request: Request, response: Response, next: 
     for (const field of ['name', 'description', 'price', 'categoryId', 'image', 'color', 'badge', 'inventory', 'isActive']) {
       if (Object.prototype.hasOwnProperty.call(body, field)) changes[field] = body[field]
     }
+    if (Object.prototype.hasOwnProperty.call(changes, 'badge')) {
+      const normalizedBadge = normalizeBadge(changes.badge)
+      if (normalizedBadge) changes.badge = normalizedBadge
+      else delete changes.badge
+    }
     if (typeof body.category === 'string' && body.category.trim()) {
-      const categoryRecord = await Category.findOne({ categoryName: body.category.trim(), isActive: true }).exec()
-      if (!categoryRecord) {
-        response.status(400).json({ message: 'A valid active category is required.' })
-        return
-      }
+      const categoryName = body.category.trim()
+      const categoryRecord = await Category.findOneAndUpdate(
+        { categoryName: { $regex: `^${categoryName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, $options: 'i' } },
+        { $set: { isActive: true }, $setOnInsert: { categoryName } },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      ).exec()
       changes.categoryId = categoryRecord._id
     }
     if (typeof changes.price === 'number' && (changes.price < 0 || !Number.isFinite(changes.price))) {
@@ -92,13 +105,10 @@ export async function updateProduct(request: Request, response: Response, next: 
     const product = await Product.findByIdAndUpdate(productId, changes, { new: true, runValidators: true }).exec()
     if (!product) {
       response.status(404).json({ message: 'Product not found.' })
-      return
-    }
+      return }
     response.json({ product })
   } catch (error: unknown) {
-    next(error)
-  }
-}
+    next(error)  }}
 
 export async function deactivateProduct(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
@@ -107,7 +117,7 @@ export async function deactivateProduct(request: Request, response: Response, ne
       response.status(400).json({ message: 'Invalid product ID.' })
       return
     }
-    const product = await Product.findByIdAndUpdate(productId, { isActive: false }, { new: true }).exec()
+    const product = await Product.findByIdAndDelete(productId).exec()
     if (!product) {
       response.status(404).json({ message: 'Product not found.' })
       return

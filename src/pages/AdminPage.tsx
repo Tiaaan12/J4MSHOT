@@ -38,7 +38,7 @@ function AdminPage() {
       .then(([userResult, orderResult, productResult]) => {
         setUsers(userResult.users)
         setOrders(orderResult.orders)
-        setProducts(productResult.products)
+        setProducts(productResult.products.filter((product): product is AdminProduct => Boolean(product)))
       })
       .catch((requestError: unknown) => setError(requestError instanceof Error ? requestError.message : 'Unable to load dashboard.'))
   }, [currentUser?.role])
@@ -50,7 +50,7 @@ function AdminPage() {
         .then(([userResult, orderResult, productResult]) => {
           setUsers(userResult.users)
           setOrders(orderResult.orders)
-          setProducts(productResult.products)
+          setProducts(productResult.products.filter((product): product is AdminProduct => Boolean(product)))
         })
         .catch((requestError: unknown) => setError(requestError instanceof Error ? requestError.message : 'Unable to refresh dashboard.'))
     }, 15000)
@@ -79,9 +79,14 @@ function AdminPage() {
   }
 
   async function deleteProduct(product: AdminProduct) {
-    await deleteAdminProduct(product._id)
-    setProducts((items) => items.filter((item) => item._id !== product._id))
-    setDeletingProduct(null)
+    try {
+      await deleteAdminProduct(product._id)
+      setProducts((items) => items.filter((item) => item && item._id !== product._id))
+      setDeletingProduct(null)
+      setError('')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to delete product.')
+    }
   }
 
   async function editProduct(product: AdminProduct) {
@@ -121,7 +126,7 @@ function AdminPage() {
     try {
       const result = await createAdminProduct(product)
       setProducts((items) => [result.product, ...items])
-      event.currentTarget.reset()
+      event.currentTarget?.reset?.()
       setAddImage('')
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to add product.')
@@ -152,7 +157,12 @@ function AdminPage() {
                 <input name="price" required type="number" min="0" step="0.01" placeholder="Price" className="rounded border p-3" />
                 <input name="inventory" required type="number" min="0" placeholder="Inventory" className="rounded border p-3" />
                 <input name="category" required placeholder="Category" className="rounded border p-3" />
-                <input name="badge" placeholder="Badge (optional)" className="rounded border p-3" />
+                <select name="badge" defaultValue="" className="cursor-pointer rounded border p-3">
+                  <option value="">No badge</option>
+                  <option value="Bestseller">Bestseller</option>
+                  <option value="New">New</option>
+                  <option value="Limited">Limited</option>
+                </select>
                 <label className="cursor-pointer rounded border border-dashed border-[#d7d2c8] p-3 text-xs text-[#64736c] lg:col-span-3">Choose product image<input type="file" accept="image/*" className="mt-2 block w-full cursor-pointer text-xs" onChange={(event) => {
                   const file = event.target.files?.[0]
                   if (!file) return
@@ -198,7 +208,7 @@ function AdminPage() {
               <label className="text-xs font-bold text-[#64736c]">Price<input name="price" required type="number" min="0" step="0.01" defaultValue={editingProduct.price} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c]">Inventory / restock<input name="inventory" required type="number" min="0" step="1" defaultValue={editingProduct.inventory} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Description<textarea name="description" required rows={3} defaultValue={editingProduct.description} className="mt-2 w-full resize-none rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
-              <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Badge<input name="badge" defaultValue={editingProduct.badge || ''} placeholder="Bestseller, New, Limited" className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
+              <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Badge<select name="badge" defaultValue={editingProduct.badge || ''} className="mt-2 w-full cursor-pointer rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm"><option value="">No badge</option><option value="Bestseller">Bestseller</option><option value="New">New</option><option value="Limited">Limited</option></select></label>
             </div>
             <div className="mt-6 flex gap-3"><button type="button" onClick={() => setEditingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 cursor-pointer rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2f6b55]">Save & restock</button></div>
           </form>

@@ -9,8 +9,7 @@ export async function signUp(request: Request, response: Response, next: NextFun
     const { name, email, password } = request.body as Record<string, unknown>
     if (typeof name !== 'string' || name.trim().length < 2 || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== 'string' || password.length < 10) {
       response.status(400).json({ message: 'Enter a name, valid email, and password with at least 10 characters.' })
-      return
-    }
+      return}
     const normalizedEmail = normalizeEmail(email)
     const user = await createUser(name.trim(), normalizedEmail, password, 'user')
     if (user.role === 'user') {
@@ -23,11 +22,7 @@ export async function signUp(request: Request, response: Response, next: NextFun
     if (error instanceof Error && error.message.includes('duplicate key')) {
       response.status(409).json({ message: 'An account with that email already exists.' })
       return
-    }
-    next(error)
-  }
-}
-
+    }  next(error) } }
 export async function logIn(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const { email, password } = request.body as Record<string, unknown>
