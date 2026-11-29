@@ -4,7 +4,7 @@ Jamshot is a full-stack e-commerce application for discovering and buying small-
 
 ## Live Demo
 
-- **Frontend:** [Jamshot](YOUR_VERCEL_URL)
+- **Frontend:** [Jamshot](https://jamshot-flame.vercel.app)
 - **Backend Health:** [API Health Check](https://j4mshot-backend.onrender.com/api/health)
 
 ## Table of contents
