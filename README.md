@@ -2,11 +2,17 @@
 
 Jamshot is a full-stack e-commerce application for discovering and buying small-batch preserves. It combines a responsive React storefront with customer accounts, order management, and a seller dashboard, backed by an Express API and MongoDB.
 
+## Live Demo
+
+- **Frontend:** [Jamshot](YOUR_VERCEL_URL)
+- **Backend Health:** [API Health Check](https://j4mshot-backend.onrender.com/api/health)
+
 ## Table of contents
 
 - [Product overview](#product-overview)
 - [Sample UI](#sample-ui)
 - [Architecture](#architecture)
+- [Deployment](#deployment)
 - [Technology](#technology)
 - [Run locally](#run-locally)
 - [Environment configuration](#environment-configuration)
@@ -62,7 +68,22 @@ flowchart LR
   Browser --> Assets["Local product and brand assets"]
 ```
 
-The frontend calls the API through `VITE_API_URL`; the backend issues an HTTP-only session cookie and validates it for authenticated operations. The backend validates requests, applies authentication and role checks where required, and reads or updates MongoDB through Mongoose. Product catalog assets are maintained in the frontend repository.
+The frontend communicates with the backend through a centralized API client. 
+During local development, it connects to the local Express API. In production, 
+API requests are routed through Vercel rewrites to the Render backend.
+
+## Deployment
+
+Jamshot uses the following production infrastructure:
+
+| Service | Platform | Responsibility |
+|---|---|---|
+| Frontend | Vercel | Hosts the React application |
+| Backend | Render | Hosts the Express REST API |
+| Database | MongoDB Atlas | Stores application data |
+| Email | Gmail SMTP | Sends password-reset emails |
+
+The frontend communicates with the backend through API requests, while the backend handles authentication, business logic, and database operations.
 
 ## Technology
 
