@@ -56,7 +56,7 @@ const paymentSchema = new mongoose.Schema(
   {
     orderId: { type: mongoose.Schema.Types.ObjectId, ref: 'Order', required: true, unique: true },
     method: { type: String, enum: ['card', 'paypal', 'cash_on_delivery'], required: true },
-    status: { type: String, enum: ['pending', 'authorized', 'paid', 'failed', 'refunded'], default: 'pending' },
+    status: { type: String, enum: ['pending', 'authorized', 'paid', 'failed', 'cancelled', 'refunded'], default: 'pending' },
     amount: { type: Number, required: true, min: 0 },
     transactionReference: { type: String },
     paidAt: { type: Date },

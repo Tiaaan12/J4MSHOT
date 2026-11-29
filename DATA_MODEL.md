@@ -113,7 +113,7 @@ erDiagram
     ObjectId _id PK
     ObjectId orderId FK UK
     enum method "card|paypal|cash_on_delivery"
-    enum status "pending|authorized|paid|failed|refunded"
+    enum status "pending|authorized|paid|failed|cancelled|refunded"
     number amount
     string transactionReference
     datetime paidAt
@@ -167,8 +167,13 @@ Payment and fulfillment status are separate:
 - Delivered and cancelled orders are read-only for ordinary status and payment
   updates. A reasoned admin correction can restore a non-terminal status; a
   cancelled order with a recorded refund cannot be reactivated.
-- Cancellation restores inventory. Only authorized or paid payments become
-  refunded; pending COD payments remain pending until collected.
+- Customers can cancel only their own `pending` or `processing` orders. The
+  order status, status-history entry, payment update, and inventory restoration
+  are committed together, so a repeated or racing cancellation cannot restore
+  stock twice. Pending and authorized payments become `cancelled`; paid payments
+  are left unchanged.
+- Refunds require a separate verified process; paid transactions are never
+  automatically marked cancelled or refunded.
 - Dashboard revenue counts paid, non-cancelled payment records with a payment
   timestamp, transaction reference, and amount matching the order total.
   Fully refunded payments are excluded; partial refunds are not represented by

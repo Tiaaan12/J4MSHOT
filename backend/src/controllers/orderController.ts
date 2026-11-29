@@ -11,6 +11,12 @@ class OrderCorrectionError extends Error {
   }
 }
 
+class OrderCancellationError extends Error {
+  constructor(readonly statusCode: number, message: string) {
+    super(message)
+  }
+}
+
 export async function listOwnOrders(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
@@ -25,6 +31,97 @@ export async function listOwnOrders(_request: Request, response: Response, next:
     response.json({ orders: orders.map((order) => ({ ...order, payment: paymentByOrder.get(order._id.toString()) ?? null })) })
   } catch (error: unknown) {
     next(error)
+  }
+}
+
+export async function cancelOwnOrder(request: Request, response: Response, next: NextFunction): Promise<void> {
+  let session: mongoose.ClientSession | undefined
+  try {
+    const orderId = String(request.params.id)
+    if (!mongoose.isValidObjectId(orderId)) {
+      response.status(400).json({ message: 'Invalid order ID.' })
+      return
+    }
+
+    const reason = (request.body as { reason?: unknown } | undefined)?.reason
+    if (reason !== undefined && (typeof reason !== 'string' || reason.trim().length > 500)) {
+      response.status(400).json({ message: 'The cancellation reason must be 500 characters or fewer.' })
+      return
+    }
+    const cancellationReason = typeof reason === 'string' ? reason.trim() || undefined : undefined
+    const user = response.locals.user as { id: string }
+    const customer = await Customer.findOne({ userId: user.id }).exec()
+    if (!customer) {
+      response.status(404).json({ message: 'Customer profile not found.' })
+      return
+    }
+
+    const transactionSession = await mongoose.startSession()
+    session = transactionSession
+    let cancelledOrderId: string | null = null
+    let cancelledStatus: string | null = null
+    await transactionSession.withTransaction(async () => {
+      const existingOrder = await Order.findOne({ _id: orderId, customerId: customer._id }).session(transactionSession).exec()
+      if (!existingOrder) {
+        throw new OrderCancellationError(404, 'Order not found.')
+      }
+      if (!['pending', 'processing'].includes(existingOrder.fulfillmentStatus)) {
+        throw new OrderCancellationError(409, 'Only pending or processing orders can be cancelled.')
+      }
+
+      const changedAt = new Date()
+      const order = await Order.findOneAndUpdate(
+        { _id: orderId, customerId: customer._id, fulfillmentStatus: { $in: ['pending', 'processing'] } },
+        {
+          $set: { fulfillmentStatus: 'cancelled' },
+          $push: {
+            statusHistory: {
+              status: 'cancelled',
+              previousStatus: existingOrder.fulfillmentStatus,
+              changedAt,
+              changedBy: new mongoose.Types.ObjectId(user.id),
+              reason: cancellationReason,
+            },
+          },
+        },
+        { new: true, runValidators: true, session: transactionSession },
+      ).exec()
+      if (!order) {
+        throw new OrderCancellationError(409, 'The order status changed before cancellation could be completed.')
+      }
+
+      const payment = await Payment.findOne({ orderId: order._id }).session(transactionSession).exec()
+      if (payment && ['pending', 'authorized'].includes(payment.status)) {
+        payment.status = 'cancelled'
+        await payment.save({ session: transactionSession })
+      }
+
+      for (const item of existingOrder.items) {
+        const inventoryUpdate = await Product.updateOne(
+          { _id: item.productId },
+          { $inc: { inventory: item.quantity } },
+        ).session(transactionSession).exec()
+        if (inventoryUpdate.matchedCount !== 1) {
+          throw new OrderCancellationError(409, 'Inventory could not be restored. Please contact support.')
+        }
+      }
+      cancelledOrderId = order._id.toString()
+      cancelledStatus = order.fulfillmentStatus
+    })
+
+    if (!cancelledOrderId || !cancelledStatus) {
+      response.status(409).json({ message: 'The order could not be cancelled.' })
+      return
+    }
+    response.json({ order: { id: cancelledOrderId, fulfillmentStatus: cancelledStatus } })
+  } catch (error: unknown) {
+    if (error instanceof OrderCancellationError) {
+      response.status(error.statusCode).json({ message: error.message })
+      return
+    }
+    next(error)
+  } finally {
+    if (session) await session.endSession()
   }
 }
 
@@ -210,11 +307,6 @@ export async function updateOrderStatus(request: Request, response: Response, ne
         if (fulfillmentStatus === 'cancelled') {
           for (const item of existingOrder.items) {
             await Product.updateOne({ _id: item.productId }, { $inc: { inventory: item.quantity } }).session(session).exec()
-          }
-          const payment = await Payment.findOne({ orderId }).session(session).exec()
-          if (payment && ['paid', 'authorized'].includes(payment.status)) {
-            payment.status = 'refunded'
-            await payment.save({ session })
           }
         }
       })

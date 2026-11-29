@@ -25,7 +25,7 @@ Jamshot is a full-stack e-commerce application for discovering and buying small-
 - View product details, check stock, and manage a persistent shopping cart.
 - Create an account, sign in, and edit basic profile details.
 - Place cash-on-delivery orders. Card and PayPal checkout are unavailable until a payment provider is integrated.
-- View order history and fulfillment progress; confirm COD payment after delivery.
+- View order history and fulfillment progress, cancel pending or processing orders before dispatch, and confirm COD payment after delivery. Cancellation also cancels pending or authorized payments; refunds for paid transactions are handled separately.
 - Submit a product review after the order is delivered and paid.
 
 ### Seller features
@@ -189,7 +189,7 @@ All API routes are prefixed with `/api`. Protected routes require the session co
 | Authentication | `GET /auth/csrf`, `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `PATCH /auth/me/profile` | Public or signed-in customer |
 | Catalog | `GET /products`, `GET /categories`, `GET /products/:id/reviews` | Public |
 | Cart | `GET /cart`, `PUT /cart`, `DELETE /cart` | Signed-in customer |
-| Orders | `POST /orders`, `GET /orders/me`, `POST /orders/:id/pay-cod` | Signed-in customer |
+| Orders | `POST /orders`, `GET /orders/me`, `PATCH /orders/:id/cancel`, `POST /orders/:id/pay-cod` | Signed-in customer |
 | Product reviews | `POST /products/:id/reviews`, `PATCH /reviews/:id`, `DELETE /reviews/:id` | Signed-in customer |
 | Seller operations | `/admin/users`, `/admin/orders`, `/admin/orders/:id/correction`, `/admin/orders/:id/payment`, `/admin/products`, `/admin/reviews` and their supported create/update routes | Admin |
 

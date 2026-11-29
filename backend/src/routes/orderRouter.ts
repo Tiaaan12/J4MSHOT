@@ -4,6 +4,7 @@ import {
   createOrder,
   listAllOrders,
   listOwnOrders,
+  cancelOwnOrder,
   updateOrderStatus,
   correctOrderStatus,
   updatePaymentStatus,
@@ -14,6 +15,7 @@ export const orderRouter = Router()
 
 orderRouter.get('/orders/me', requireUser, listOwnOrders)
 orderRouter.post('/orders', requireUser, createOrder)
+orderRouter.patch('/orders/:id/cancel', requireUser, cancelOwnOrder)
 orderRouter.post('/orders/:id/pay-cod', requireUser, payCashOnDelivery)
 orderRouter.get('/admin/orders', requireUser, requireAdmin, listAllOrders)
 orderRouter.patch('/admin/orders/:id', requireUser, requireAdmin, updateOrderStatus)

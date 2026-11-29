@@ -3,7 +3,7 @@ import JAMSHOT from '../assets/jamshot.png'
 import { Link } from '../components/Link'
 import Icon from '../components/Icon'
 import { resolveProductImage } from '../lib/productImages'
-import { getMyOrders, getSavedUser, createReview, payCashOnDelivery, getMyProfile, updateMyProfile, logOut, type CustomerOrder } from '../lib/api'
+import { getMyOrders, getSavedUser, createReview, cancelCustomerOrder, payCashOnDelivery, getMyProfile, updateMyProfile, logOut, type CustomerOrder } from '../lib/api'
 
 function AccountPage() {
   const currentUser = getSavedUser()
@@ -14,6 +14,10 @@ function AccountPage() {
   const [reviewForms, setReviewForms] = useState<Record<string, { rating: number; comment: string }>>({})
   const [reviewMessages, setReviewMessages] = useState<Record<string, string>>({})
   const [paymentMessages, setPaymentMessages] = useState<Record<string, string>>({})
+  const [cancellationMessages, setCancellationMessages] = useState<Record<string, string>>({})
+  const [cancelOrderId, setCancelOrderId] = useState<string | null>(null)
+  const [cancellationReason, setCancellationReason] = useState('')
+  const [submittingCancellationId, setSubmittingCancellationId] = useState<string | null>(null)
   const [profilePhone, setProfilePhone] = useState('')
   const [profileName, setProfileName] = useState(currentUser?.name ?? '')
   const [profileOpen, setProfileOpen] = useState(false)
@@ -53,6 +57,39 @@ function AccountPage() {
         ...messages,
         [orderId]: requestError instanceof Error ? requestError.message : 'Unable to process payment.',
       }))
+    }
+  }
+
+  const cancelOrder = async (orderId: string) => {
+    setSubmittingCancellationId(orderId)
+    setCancellationMessages((messages) => ({ ...messages, [orderId]: '' }))
+    try {
+      const result = await cancelCustomerOrder(orderId, cancellationReason.trim() || undefined)
+      setOrders((items) => items.map((order) => order._id === orderId
+        ? { ...order, fulfillmentStatus: result.order.fulfillmentStatus }
+        : order))
+      setCancelOrderId(null)
+      setCancellationReason('')
+      try {
+        const refreshedOrders = await getMyOrders()
+        setOrders(refreshedOrders.orders)
+        setCancellationMessages((messages) => ({
+          ...messages,
+          [orderId]: 'Order cancelled. Pending or authorized payments are cancelled; paid transactions are not automatically refunded.',
+        }))
+      } catch {
+        setCancellationMessages((messages) => ({
+          ...messages,
+          [orderId]: 'Order cancelled, but its latest details could not be refreshed. Reload your orders to check the update.',
+        }))
+      }
+    } catch (requestError) {
+      setCancellationMessages((messages) => ({
+        ...messages,
+        [orderId]: requestError instanceof Error ? requestError.message : 'Unable to cancel this order.',
+      }))
+    } finally {
+      setSubmittingCancellationId(null)
     }
   }
 
@@ -164,8 +201,10 @@ function AccountPage() {
                   <p className="font-mono text-[10px] uppercase tracking-wider text-[#8b958e]">Order #{order._id.slice(-8)}</p>
                   <p className="mt-1.5 text-sm">{new Date(order.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>
                 </div>
-                <div className="text-right"><strong className="block font-serif text-2xl">${order.total.toFixed(2)}</strong><span className={`mt-2 inline-block rounded-full px-3 py-1.5 text-[10px] uppercase tracking-wider ${order.fulfillmentStatus === 'delivered' ? 'bg-green-100 text-green-800' : order.fulfillmentStatus === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-[#f4edda] text-[#7a6535]'}`}>{order.fulfillmentStatus}</span></div>
+                <div className="text-right"><strong className="block font-serif text-2xl">${order.total.toFixed(2)}</strong><span className={`mt-2 inline-block rounded-full px-3 py-1.5 text-[10px] uppercase tracking-wider ${order.fulfillmentStatus === 'delivered' ? 'bg-green-100 text-green-800' : order.fulfillmentStatus === 'cancelled' ? 'bg-red-100 text-red-700' : 'bg-[#f4edda] text-[#7a6535]'}`}>{order.fulfillmentStatus}</span>{['pending', 'processing'].includes(order.fulfillmentStatus) && <button type="button" onClick={() => { setCancelOrderId(order._id); setCancellationReason('') }} className="mt-3 block w-full cursor-pointer rounded-full border border-[#d7aaa2] bg-white px-4 py-2.5 text-xs font-bold text-[#a83f35] transition hover:border-[#a83f35] hover:bg-[#fff6f3]">Cancel order</button>}</div>
               </div>
+              {cancelOrderId === order._id && ['pending', 'processing'].includes(order.fulfillmentStatus) && <section className="mx-6 mt-5 rounded-2xl border border-[#f0d7d1] bg-[#fff9f7] p-5 md:mx-8"><h3 className="font-serif text-xl">Confirm cancellation</h3><p className="mt-2 text-sm leading-6 text-[#64736c]">This order has not been dispatched. Cancelling it will restore the items to inventory. Any existing payment will remain unchanged.</p><label className="mt-4 block text-sm font-bold text-[#64736c]">Reason (optional)<textarea value={cancellationReason} onChange={(event) => setCancellationReason(event.target.value)} maxLength={500} rows={2} placeholder="Share a reason, if you wish" className="mt-2 w-full resize-y rounded-xl border border-[#d7d2c8] bg-white px-4 py-3 text-sm font-normal text-[#193b36] outline-none focus:border-[#2f6b55]" /></label><div className="mt-4 flex flex-wrap justify-end gap-3"><button type="button" disabled={submittingCancellationId === order._id} onClick={() => { setCancelOrderId(null); setCancellationReason('') }} className="cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold disabled:opacity-60">Keep order</button><button type="button" disabled={submittingCancellationId === order._id} onClick={() => void cancelOrder(order._id)} className="cursor-pointer rounded-full bg-[#a83f35] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#853128] disabled:cursor-wait disabled:opacity-60">{submittingCancellationId === order._id ? 'Cancelling…' : 'Confirm cancellation'}</button></div></section>}
+              {cancellationMessages[order._id] && <p className={`mx-6 mt-4 rounded-xl px-4 py-3 text-sm md:mx-8 ${order.fulfillmentStatus === 'cancelled' ? 'bg-[#eef5ec] text-[#2f6b55]' : 'bg-red-50 text-red-700'}`}>{cancellationMessages[order._id]}</p>}
               <div className="px-6 pt-6 md:px-8">{order.items.map((item, index) => {
                 const productId = String(item.productId)
                 const key = `${order._id}:${productId}`

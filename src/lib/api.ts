@@ -197,6 +197,13 @@ export async function getMyOrders(): Promise<{ orders: CustomerOrder[] }> {
   return request('/api/orders/me')
 }
 
+export async function cancelCustomerOrder(orderId: string, reason?: string): Promise<{ order: { id: string; fulfillmentStatus: 'cancelled' } }> {
+  return request(`/api/orders/${encodeURIComponent(orderId)}/cancel`, {
+    method: 'PATCH',
+    body: JSON.stringify({ reason }),
+  })
+}
+
 export async function payCashOnDelivery(orderId: string): Promise<{ payment: { status: string; method: string } }> {
   return request(`/api/orders/${encodeURIComponent(orderId)}/pay-cod`, { method: 'POST' })
 }

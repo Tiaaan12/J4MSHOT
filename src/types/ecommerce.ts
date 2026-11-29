@@ -26,7 +26,7 @@ export type CartItem = {
 }
 
 export type OrderStatus = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'
-export type PaymentStatus = 'pending' | 'authorized' | 'paid' | 'failed' | 'refunded'
+export type PaymentStatus = 'pending' | 'authorized' | 'paid' | 'failed' | 'cancelled' | 'refunded'
 export type PaymentMethod = 'card' | 'paypal' | 'cash_on_delivery'
 
 export type Payment = {

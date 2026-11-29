@@ -313,9 +313,9 @@ function OrderTable({ orders, onStatusChange, onView, onCorrect }: {
   if (orders.length === 0) return <p className="py-8 text-center text-sm text-[#7a847c]">No orders yet.</p>
   return (
     <div className="admin-table-scroll mt-5 overflow-x-auto overscroll-x-contain rounded-xl border border-[#e4ded2]" role="region" aria-label="Orders table; scroll horizontally to see all columns" tabIndex={0}>
-      <table className="w-full min-w-[1670px] table-fixed text-left text-sm">
-        <colgroup><col className="w-[145px]" /><col className="w-[215px]" /><col className="w-[195px]" /><col className="w-[250px]" /><col className="w-[145px]" /><col className="w-[105px]" /><col className="w-[180px]" /><col className="w-[145px]" /><col className="w-[145px]" /><col className="w-[145px]" /></colgroup>
-        <thead className="bg-[#f7f3eb] text-xs uppercase tracking-wide text-[#64736c]"><tr className="border-b border-[#ded8cb]"><th className="whitespace-nowrap px-4 py-4">Order</th><th className="px-4 py-4">Customer</th><th className="px-4 py-4">Delivery location</th><th className="px-4 py-4">Products ordered</th><th className="px-4 py-4">Payment</th><th className="px-4 py-4 text-right">Total</th><th className="px-4 py-4">Fulfillment status</th><th className="whitespace-nowrap px-4 py-4">Order date</th><th className="whitespace-nowrap px-4 py-4">Delivered</th><th className="px-4 py-4">Actions</th></tr></thead>
+      <table className="w-full min-w-[1800px] table-fixed text-left text-sm">
+        <colgroup><col className="w-[145px]" /><col className="w-[215px]" /><col className="w-[195px]" /><col className="w-[250px]" /><col className="w-[145px]" /><col className="w-[105px]" /><col className="w-[180px]" /><col className="w-[185px]" /><col className="w-[185px]" /><col className="w-[190px]" /></colgroup>
+        <thead className="bg-[#f7f3eb] text-xs uppercase tracking-wide text-[#64736c]"><tr className="border-b border-[#ded8cb]"><th className="whitespace-nowrap px-4 py-4">Order</th><th className="px-4 py-4">Customer</th><th className="px-4 py-4">Delivery location</th><th className="px-4 py-4">Products ordered</th><th className="px-4 py-4">Payment</th><th className="px-4 py-4 text-right">Total</th><th className="px-4 py-4">Fulfillment status</th><th className="whitespace-nowrap px-5 py-4">Order date</th><th className="whitespace-nowrap px-5 py-4">Delivered</th><th className="px-5 py-4">Actions</th></tr></thead>
         <tbody>{orders.map((order) => (
           <tr key={order._id} className="border-b border-[#eee9df] align-top transition-colors last:border-b-0 hover:bg-[#fbfaf6]">
             <td className="whitespace-nowrap px-4 py-5 font-mono text-xs">#{order.orderNumber}</td>
@@ -330,9 +330,9 @@ function OrderTable({ orders, onStatusChange, onView, onCorrect }: {
             <td className="px-4 py-5"><span className={`inline-flex min-w-[86px] justify-center whitespace-nowrap rounded-full px-3 py-2 text-xs capitalize ${order.payment?.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{order.payment?.status || 'pending'}</span><p className="mt-2 text-xs capitalize leading-5 text-[#7a847c]">{order.payment?.method?.replaceAll('_', ' ') || 'N/A'}</p></td>
             <td className="whitespace-nowrap px-4 py-5 text-right font-semibold tabular-nums">${order.total.toFixed(2)}</td>
             <td className="px-4 py-5">{['delivered', 'cancelled'].includes(order.fulfillmentStatus) ? <span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-3 py-2 text-xs capitalize text-gray-700">{order.fulfillmentStatus} · read-only</span> : <select value={order.fulfillmentStatus} onChange={(event) => void onStatusChange(order._id, event.target.value as AdminOrder['fulfillmentStatus'])} className="min-w-[145px] rounded-lg border border-[#d7d2c8] bg-white px-3 py-2.5 text-sm capitalize">{['pending', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => <option key={status} value={status}>{status}</option>)}</select>}</td>
-            <td className="whitespace-nowrap px-4 py-5 text-sm leading-6">{formatTimestamp(order.createdAt)}</td>
-            <td className="whitespace-nowrap px-4 py-5 text-sm leading-6">{formatTimestamp(order.deliveredAt)}</td>
-            <td className="px-4 py-5"><div className="flex flex-col items-start gap-3"><button onClick={() => onView(order)} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-bold text-[#193b36] transition hover:bg-[#eee9df] hover:text-[#2f6b55]">View details</button>{['delivered', 'cancelled'].includes(order.fulfillmentStatus) && (order.fulfillmentStatus !== 'cancelled' || order.payment?.status !== 'refunded') && <button onClick={() => onCorrect(order)} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-bold text-[#e85d4a] transition hover:bg-[#fbe9e5]">Correct status</button>}</div></td>
+            <td className="px-5 py-5"><DateTimeValue value={order.createdAt} /></td>
+            <td className="px-5 py-5"><DateTimeValue value={order.deliveredAt} /></td>
+            <td className="px-5 py-5"><div className="flex flex-col items-start gap-4"><button onClick={() => onView(order)} className="whitespace-nowrap rounded-lg px-3 py-2 font-bold text-[#193b36] transition hover:bg-[#eee9df] hover:text-[#2f6b55]">View details</button>{['delivered', 'cancelled'].includes(order.fulfillmentStatus) && (order.fulfillmentStatus !== 'cancelled' || order.payment?.status !== 'refunded') && <button onClick={() => onCorrect(order)} className="whitespace-nowrap rounded-lg px-3 py-2 font-bold text-[#e85d4a] transition hover:bg-[#fbe9e5]">Correct status</button>}</div></td>
           </tr>
         ))}</tbody>
       </table>
@@ -359,6 +359,13 @@ function formatTimestamp(value?: string): string {
   if (!value) return 'Not recorded'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? 'Not recorded' : date.toLocaleString()
+}
+
+function DateTimeValue({ value }: { value?: string }) {
+  if (!value) return <span className="text-[#9aa39d]">Not recorded</span>
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return <span className="text-[#9aa39d]">Not recorded</span>
+  return <time dateTime={date.toISOString()} className="block whitespace-nowrap tabular-nums"><span className="block leading-5">{date.toLocaleDateString()}</span><span className="mt-1 block text-xs leading-5 text-[#64736c]">{date.toLocaleTimeString()}</span></time>
 }
 
 function formatAddress(address: { line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }): string {
