@@ -2,6 +2,7 @@ import 'dotenv/config'
 
 const port = Number(process.env.PORT ?? 5000)
 const mongoUri = process.env.MONGODB_URI?.trim() || process.env.MONGO_URI?.trim() || 'mongodb://127.0.0.1:27017/jamshot'
+const smtpPort = Number(process.env.SMTP_PORT ?? 587)
 
 if (/<(?:atlas-)?(?:username|password|db_password)>|<url-encoded-atlas-password>/i.test(mongoUri)) {
   throw new Error('MONGODB_URI contains placeholder credentials. Replace it with a real Atlas connection string.')
@@ -9,6 +10,10 @@ if (/<(?:atlas-)?(?:username|password|db_password)>|<url-encoded-atlas-password>
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('PORT must be an integer between 1 and 65535')
+}
+
+if (!Number.isInteger(smtpPort) || smtpPort < 1 || smtpPort > 65535) {
+  throw new Error('SMTP_PORT must be an integer between 1 and 65535')
 }
 
 export const env = {
@@ -23,4 +28,10 @@ export const env = {
   demoAdminPassword: process.env.DEMO_ADMIN_PASSWORD ?? '',
   demoCustomerEmail: process.env.DEMO_CUSTOMER_EMAIL?.trim().toLowerCase(),
   demoCustomerPassword: process.env.DEMO_CUSTOMER_PASSWORD ?? '',
+  smtpHost: process.env.SMTP_HOST?.trim() ?? '',
+  smtpPort,
+  smtpSecure: process.env.SMTP_SECURE === 'true',
+  smtpUser: process.env.SMTP_USER?.trim() ?? '',
+  smtpPassword: process.env.SMTP_PASSWORD ?? '',
+  smtpFrom: process.env.SMTP_FROM?.trim() ?? '',
 }

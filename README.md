@@ -24,7 +24,7 @@ Jamshot is a full-stack e-commerce application for discovering and buying small-
 - Browse the preserve catalog, search by product or category, and filter by category.
 - View product details, check stock, and manage a persistent shopping cart.
 - Create an account, sign in, and edit basic profile details.
-- Place orders with simulated card/PayPal checkout or cash on delivery.
+- Place cash-on-delivery orders. Card and PayPal checkout are unavailable until a payment provider is integrated.
 - View order history and fulfillment progress; confirm COD payment after delivery.
 - Submit a product review after the order is delivered and paid.
 
@@ -113,7 +113,7 @@ With Docker Compose:
 docker compose up -d mongodb
 ```
 
-This starts MongoDB on `localhost:27017` and stores its data in the `mongodb-data` Docker volume. If MongoDB is installed locally, make sure it is running and keep the default local connection string in `.env`.
+This starts MongoDB on `127.0.0.1:27017` and stores its data in the `mongodb-data` Docker volume. The database port is bound to the local machine only. This is for development; configure authentication and a private network for production. If MongoDB is installed locally, make sure it is running and keep the default local connection string in `.env`.
 
 ### 4. Start the API and frontend
 
@@ -139,7 +139,7 @@ Open the Vite URL printed in the frontend terminal (normally `http://localhost:5
 npm run seed
 ```
 
-The seed script adds the sample categories and products and creates local development accounts. Its account credentials are defined in the script and are intended only for local development; review and replace or remove them before sharing the project. Do not run the seed script against production data.
+The seed script adds sample categories and products and creates local development accounts. Before running it, set unique `DEMO_ADMIN_PASSWORD` and `DEMO_CUSTOMER_PASSWORD` values in `.env` (at least 16 characters each). The script is disabled when `NODE_ENV=production` and will not reset existing account passwords. Do not run it against production data.
 
 ## Environment configuration
 
@@ -150,6 +150,14 @@ The root `.env.example` contains safe local defaults. Values in `.env` are loade
 | `PORT` | `5000` | Backend HTTP port. |
 | `MONGODB_URI` | `mongodb://127.0.0.1:27017/jamshot` | MongoDB connection string. `MONGO_URI` is also accepted as a compatibility alias. |
 | `JWT_SECRET` | Must be set | Secret used to sign and verify authentication tokens. Use a unique random value. |
+| `DEMO_ADMIN_PASSWORD` | Must be set to run seed | Unique password for the local demo administrator; never reuse a production password. |
+| `DEMO_CUSTOMER_PASSWORD` | Must be set to run seed | Unique password for the local demo customer; never reuse a production password. |
+| `SMTP_HOST` | Must be set for password resets | SMTP server hostname. |
+| `SMTP_PORT` | `587` | SMTP server port. |
+| `SMTP_SECURE` | `false` | Set to `true` for implicit TLS, typically on port 465. STARTTLS is required otherwise. |
+| `SMTP_USER` | Must be set for password resets | SMTP authentication username. |
+| `SMTP_PASSWORD` | Must be set for password resets | SMTP authentication password; keep it private. |
+| `SMTP_FROM` | Must be set for password resets | Verified sender address for reset emails. |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed browser origin for CORS. |
 | `VITE_API_URL` | `http://localhost:5000` | API base URL used by the frontend. |
 | `MONGODB_DNS_SERVERS` | Unset | Optional comma-separated DNS servers for MongoDB SRV resolution. |
@@ -164,6 +172,8 @@ Restart the relevant development process after changing environment values. Vari
 | `/` | Public | Storefront and catalog |
 | `/login` | Public | Sign in |
 | `/signup` | Public | Customer registration |
+| `/forgot-password` | Public | Request a password reset email |
+| `/reset-password` | Public | Set a new password from a reset link |
 | `/account` | Customer | Profile, orders, payments, and reviews |
 | `/admin` | Admin | Seller dashboard |
 
@@ -174,7 +184,7 @@ All API routes are prefixed with `/api`. Protected routes require a bearer token
 | Area | Routes | Access |
 |---|---|---|
 | Health | `GET /health` | Public |
-| Authentication | `POST /auth/signup`, `POST /auth/login`, `GET /auth/me`, `PATCH /auth/me/profile` | Public or signed-in customer |
+| Authentication | `POST /auth/signup`, `POST /auth/login`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `PATCH /auth/me/profile` | Public or signed-in customer |
 | Catalog | `GET /products`, `GET /categories`, `GET /products/:id/reviews` | Public |
 | Cart | `GET /cart`, `PUT /cart`, `DELETE /cart` | Signed-in customer |
 | Orders | `POST /orders`, `GET /orders/me`, `POST /orders/:id/pay-cod` | Signed-in customer |
@@ -230,8 +240,11 @@ For the entity relationship diagram, collection descriptions, checkout rules, an
 ## Security and limitations
 
 - Passwords are hashed; JWTs expire after eight hours. Admin endpoints enforce authentication and role authorization.
+- Disabled accounts are rejected on authenticated requests, including requests using previously issued JWTs.
 - Helmet, a configured CORS origin, request-size limits, login/signup rate limiting, and MongoDB validation are enabled.
 - The frontend stores the JWT in browser `localStorage`; protect shared devices and use HTTPS in deployed environments.
-- Card and PayPal checkout are simulations, not payment-provider integrations. Do not enter real payment credentials.
+- Password reset uses SMTP configured by `SMTP_*`, a single-use hashed token expiring after 20 minutes, and IP-based rate limits. Configure a real SMTP account before enabling it in deployment.
+- Checkout currently supports cash on delivery only. Card and PayPal payments require a provider integration; admin payment-status updates are manual and do not verify a provider transaction.
+- Docker Compose is a local MongoDB development setup, not a production deployment. It binds the unauthenticated database to loopback; production needs MongoDB authentication and private networking.
 - Review image fields accept URLs; there is no production file-upload/storage service.
-- Configure production secrets and allowed origins outside source control, and review the seed script before distributing or deploying the application.
+- Configure production secrets and allowed origins outside source control. The seed script is for development only and is disabled when `NODE_ENV=production`.

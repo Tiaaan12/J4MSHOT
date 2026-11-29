@@ -25,7 +25,7 @@ export async function listOwnOrders(_request: Request, response: Response, next:
 export async function createOrder(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
-    const { items, paymentMethod, shippingAddress, paymentDetails } = request.body as Record<string, unknown>
+    const { items, paymentMethod, shippingAddress } = request.body as Record<string, unknown>
     if (!Array.isArray(items) || items.length === 0) {
       response.status(400).json({ message: 'A valid cart is required.' })
       return
@@ -38,26 +38,9 @@ export async function createOrder(request: Request, response: Response, next: Ne
       response.status(400).json({ message: 'A valid payment method is required.' })
       return
     }
-    const paymentInfo = paymentDetails && typeof paymentDetails === 'object'
-      ? paymentDetails as Record<string, unknown>
-      : {}
-    let transactionReference: string | undefined
-    if (paymentMethod === 'card') {
-      const cardNumber = typeof paymentInfo.cardNumber === 'string' ? paymentInfo.cardNumber.replace(/\D/g, '') : ''
-      if (!/^\d{16}$/.test(cardNumber)) {
-        response.status(400).json({ message: 'A valid 16-digit card number is required.' })
-        return
-      }
-      const lastFour = cardNumber.slice(-4)
-      transactionReference = `CARD-****${lastFour}-${randomBytes(3).toString('hex').toUpperCase()}`
-    }
-    if (paymentMethod === 'paypal') {
-      const email = typeof paymentInfo.email === 'string' ? paymentInfo.email.trim() : ''
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        response.status(400).json({ message: 'A valid PayPal email is required.' })
-        return
-      }
-      transactionReference = `PAYPAL-${randomBytes(5).toString('hex').toUpperCase()}`
+    if (paymentMethod !== 'cash_on_delivery') {
+      response.status(400).json({ message: 'Online payments are not available. Choose cash on delivery.' })
+      return
     }
     const address = shippingAddress as Record<string, unknown>
     if (!['line1', 'city', 'state', 'postalCode', 'country'].every((field) => typeof address[field] === 'string' && String(address[field]).trim().length > 0)) {
@@ -96,7 +79,6 @@ export async function createOrder(request: Request, response: Response, next: Ne
 
     const shipping = subtotal >= 45 ? 0 : 6
     const total = Math.round((subtotal + shipping) * 100) / 100
-    const paymentMethodTyped = paymentMethod as 'card' | 'paypal' | 'cash_on_delivery'
     const session = await mongoose.startSession()
     let createdOrderId = ''
     let createdStatus = 'pending'
@@ -112,11 +94,9 @@ export async function createOrder(request: Request, response: Response, next: Ne
       const [order] = await Order.create([{ orderNumber, customerId: customer._id, items: orderItems, subtotal: Math.round(subtotal * 100) / 100, shipping, total, shippingAddress: address, fulfillmentStatus: 'pending', statusHistory: [{ status: 'pending', changedAt: new Date() }] }], { session })
       await Payment.create([{
         orderId: order._id,
-        method: paymentMethodTyped,
-        status: paymentMethodTyped === 'cash_on_delivery' ? 'pending' : 'paid',
+        method: 'cash_on_delivery',
+        status: 'pending',
         amount: total,
-        transactionReference,
-        paidAt: paymentMethodTyped === 'cash_on_delivery' ? undefined : new Date(),
       }], { session })
       createdOrderId = order._id.toString()
       createdStatus = order.fulfillmentStatus

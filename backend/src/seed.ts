@@ -14,10 +14,10 @@ import { Product, type ProductDocument } from './models/Product.js'
 import { Order } from './models/Order.js'
 import { Review } from './models/Review.js'
 
-const DEMO_ADMIN_EMAIL = 'admin@jamshot.com'
-const DEMO_ADMIN_PASSWORD = 'JamshotAdmin!2026#Secure'
-const DEMO_CUSTOMER_EMAIL = 'customer@jamshot.com'
-const DEMO_CUSTOMER_PASSWORD = 'JamshotCustomer!2026#Secure'
+const DEMO_ADMIN_EMAIL = env.demoAdminEmail || 'admin@jamshot.com'
+const DEMO_ADMIN_PASSWORD = env.demoAdminPassword
+const DEMO_CUSTOMER_EMAIL = env.demoCustomerEmail || 'customer@jamshot.com'
+const DEMO_CUSTOMER_PASSWORD = env.demoCustomerPassword
 
 const catalog = [
   ['Strawberry Fields', 'Sun-ripened berries, gently cooked with a hint of vanilla.', 12, 'Berry', '#e94c61', 'Bestseller', 'strawberry.png'],
@@ -52,6 +52,12 @@ async function writeBackup(label: string, data: unknown): Promise<string | null>
 }
 
 async function seed() {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('The seed script is disabled in production.')
+  }
+  if (DEMO_ADMIN_PASSWORD.length < 16 || DEMO_CUSTOMER_PASSWORD.length < 16) {
+    throw new Error('Set DEMO_ADMIN_PASSWORD and DEMO_CUSTOMER_PASSWORD to unique values of at least 16 characters before seeding.')
+  }
   await connectToDatabase(env.mongoUri)
   const uri = new URL(env.mongoUri)
   const databaseName = uri.pathname.replace(/^\//, '') || 'jamshot'
@@ -65,31 +71,18 @@ async function seed() {
     carts: await Cart.countDocuments(),
   }
 
-  const adminPasswordHash = await bcrypt.hash(DEMO_ADMIN_PASSWORD, 12)
-  const customerPasswordHash = await bcrypt.hash(DEMO_CUSTOMER_PASSWORD, 12)
-
   let adminUser = await User.findOne({ email: DEMO_ADMIN_EMAIL }).exec()
   if (!adminUser) {
-    adminUser = await User.create({ name: 'Jamshot Admin', email: DEMO_ADMIN_EMAIL, passwordHash: adminPasswordHash, role: 'admin', accountStatus: 'active' })
-  } else {
-    adminUser.name = 'Jamshot Admin'
-    adminUser.email = DEMO_ADMIN_EMAIL
-    adminUser.passwordHash = adminPasswordHash
-    adminUser.role = 'admin'
-    adminUser.accountStatus = 'active'
-    await adminUser.save()
+    adminUser = await User.create({ name: 'Jamshot Admin', email: DEMO_ADMIN_EMAIL, passwordHash: await bcrypt.hash(DEMO_ADMIN_PASSWORD, 12), role: 'admin', accountStatus: 'active' })
+  } else if (adminUser.role !== 'admin') {
+    throw new Error('The configured demo admin account does not have the admin role.')
   }
 
   let customerUser = await User.findOne({ email: DEMO_CUSTOMER_EMAIL }).exec()
   if (!customerUser) {
-    customerUser = await User.create({ name: 'Jamshot Customer', email: DEMO_CUSTOMER_EMAIL, passwordHash: customerPasswordHash, role: 'user', accountStatus: 'active' })
-  } else {
-    customerUser.name = 'Jamshot Customer'
-    customerUser.email = DEMO_CUSTOMER_EMAIL
-    customerUser.passwordHash = customerPasswordHash
-    customerUser.role = 'user'
-    customerUser.accountStatus = 'active'
-    await customerUser.save()
+    customerUser = await User.create({ name: 'Jamshot Customer', email: DEMO_CUSTOMER_EMAIL, passwordHash: await bcrypt.hash(DEMO_CUSTOMER_PASSWORD, 12), role: 'user', accountStatus: 'active' })
+  } else if (customerUser.role !== 'user') {
+    throw new Error('The configured demo customer account does not have the user role.')
   }
 
   await User.collection.updateMany({ role: 'customer' }, { $set: { role: 'user' } })

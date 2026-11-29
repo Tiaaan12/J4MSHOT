@@ -18,7 +18,7 @@ export function toPublicUser(user: UserDocument): PublicUser {
   return { id: user._id.toString(), name: user.name, email: user.email, role: user.role as 'user' | 'admin' }
 }
 
-async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 12)
 }
 
@@ -43,9 +43,11 @@ export async function authenticateUser(email: string, password: string) {
   return toPublicUser(user as UserDocument)
 }
 
-export function createSession(userId: string): string {
+export async function createSession(userId: string): Promise<string> {
   if (!env.jwtSecret) throw new Error('JWT_SECRET is not configured.')
-  return jwt.sign({ sub: userId }, env.jwtSecret, { expiresIn: '8h', issuer: 'jamshot' })
+  const user = await User.findById(userId).select('sessionVersion').exec()
+  if (!user) throw new Error('Cannot create a session for a missing user.')
+  return jwt.sign({ sub: userId, ver: user.sessionVersion }, env.jwtSecret, { expiresIn: '8h', issuer: 'jamshot' })
 }
 
 export async function getUserFromRequest(request: Request): Promise<PublicUser | null> {
@@ -55,9 +57,12 @@ export async function getUserFromRequest(request: Request): Promise<PublicUser |
   try {
     const payload = jwt.verify(authorization.slice(7), env.jwtSecret, { issuer: 'jamshot' })
     const userId = typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : null
+    const tokenVersion = typeof payload === 'object' && typeof payload.ver === 'number' ? payload.ver : 0
     if (!userId) return null
     const user = await User.findById(userId).exec()
-    return user ? toPublicUser(user as UserDocument) : null
+    return user && user.accountStatus === 'active' && user.sessionVersion === tokenVersion
+      ? toPublicUser(user as UserDocument)
+      : null
   } catch {
     return null
   }

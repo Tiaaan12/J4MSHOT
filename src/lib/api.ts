@@ -38,6 +38,20 @@ export async function logIn(email: string, password: string): Promise<AuthRespon
   })
 }
 
+export async function requestPasswordReset(email: string): Promise<{ message: string }> {
+  return request('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  })
+}
+
+export async function resetPassword(input: { token: string; password: string; confirmPassword: string }): Promise<{ message: string }> {
+  return request('/api/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+}
+
 export async function getAdminUsers(): Promise<{ users: Array<User & { createdAt: string }> }> {
   return request('/api/admin/users')
 }
@@ -87,7 +101,6 @@ export async function createOrder(input: {
   items: unknown[]
   paymentMethod: string
   shippingAddress: object
-  paymentDetails?: { cardNumber?: string; email?: string }
 }): Promise<{ order: unknown }> {
   return request('/api/orders', { method: 'POST', body: JSON.stringify(input) })
 }

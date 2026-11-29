@@ -9,15 +9,11 @@ type CartDrawerProps = {
   onCheckout: (
     method: PaymentMethod,
     address: { line1: string; city: string; state: string; postalCode: string; country: string },
-    paymentDetails?: { cardNumber?: string; email?: string },
   ) => void
 }
 
 function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawerProps) {
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash_on_delivery')
   const [address, setAddress] = useState({ line1: '', city: '', state: '', postalCode: '', country: '' })
-  const [cardNumber, setCardNumber] = useState('')
-  const [paypalEmail, setPaypalEmail] = useState('')
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0)
   const shipping = subtotal >= 45 || subtotal === 0 ? 0 : 6
   const total = subtotal + shipping
@@ -48,40 +44,11 @@ function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawer
           <div className="flex justify-between text-sm"><span>Subtotal</span><strong>${subtotal.toFixed(2)}</strong></div>
           <div className="mt-2 flex justify-between text-sm text-[#64736c]"><span>Shipping</span><span>{shipping === 0 ? 'Free' : `$${shipping.toFixed(2)}`}</span></div>
           <div className="mt-4 flex justify-between font-serif text-xl"><span>Total</span><strong>${total.toFixed(2)}</strong></div>
-          <label className="mt-5 block text-xs font-bold uppercase tracking-wider">Payment option
-            <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value as PaymentMethod)} className="mt-2 w-full rounded border border-[#d7d2c8] bg-white p-3 text-sm font-normal normal-case tracking-normal">
-              <option value="card">Credit / debit card</option><option value="paypal">PayPal</option><option value="cash_on_delivery">Cash on delivery</option>
-            </select>
-          </label>
-          {paymentMethod === 'card' && (
-            <div className="mt-3">
-              <p className="mb-2 rounded-lg bg-[#edf3ef] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#52645e]">Simulation — no real card is charged</p>
-              <input
-                inputMode="numeric"
-                autoComplete="cc-number"
-                maxLength={19}
-                value={cardNumber}
-                onChange={(event) => setCardNumber(event.target.value)}
-                aria-label="Card number"
-                placeholder="16-digit demo card number"
-                className="w-full rounded border border-[#d7d2c8] bg-white p-3 text-sm"
-              />
-            </div>
-          )}
-          {paymentMethod === 'paypal' && (
-            <div className="mt-3">
-              <p className="mb-2 rounded-lg bg-[#edf3ef] px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-[#52645e]">Simulation — no real PayPal account is used</p>
-              <input
-                type="email"
-                autoComplete="email"
-                value={paypalEmail}
-                onChange={(event) => setPaypalEmail(event.target.value)}
-                aria-label="PayPal email"
-                placeholder="PayPal email"
-                className="w-full rounded border border-[#d7d2c8] bg-white p-3 text-sm"
-              />
-            </div>
-          )}
+          <div className="mt-5">
+            <p className="text-xs font-bold uppercase tracking-wider">Payment option</p>
+            <p className="mt-2 rounded border border-[#d7d2c8] bg-white p-3 text-sm">Cash on delivery</p>
+            <p className="mt-2 text-xs text-[#64736c]">Online card and PayPal payments are not enabled. Do not enter payment details.</p>
+          </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <input required aria-label="Street address" placeholder="Street address" value={address.line1} onChange={(event) => setAddress({ ...address, line1: event.target.value })} className="col-span-2 rounded border border-[#d7d2c8] bg-white p-3 text-sm" />
             <input required aria-label="City" placeholder="City" value={address.city} onChange={(event) => setAddress({ ...address, city: event.target.value })} className="rounded border border-[#d7d2c8] bg-white p-3 text-sm" />
@@ -92,19 +59,9 @@ function CartDrawer({ items, onClose, onChangeQuantity, onCheckout }: CartDrawer
           <button
             disabled={
               items.length === 0 ||
-              Object.values(address).some((value) => !value.trim()) ||
-              (paymentMethod === 'card' && cardNumber.replace(/\D/g, '').length !== 16) ||
-              (paymentMethod === 'paypal' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(paypalEmail))
+              Object.values(address).some((value) => !value.trim())
             }
-            onClick={() => onCheckout(
-              paymentMethod,
-              address,
-              paymentMethod === 'card'
-                ? { cardNumber }
-                : paymentMethod === 'paypal'
-                  ? { email: paypalEmail }
-                  : undefined,
-            )}
+            onClick={() => onCheckout('cash_on_delivery', address)}
             className="mt-4 w-full cursor-pointer bg-[#e85d4a] p-4 text-sm font-bold text-white transition hover:bg-[#193b36] disabled:cursor-not-allowed disabled:opacity-40"
           >
             Place order

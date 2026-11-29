@@ -7,6 +7,9 @@ const userSchema = new mongoose.Schema(
     passwordHash: { type: String, required: true },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     accountStatus: { type: String, enum: ['active', 'disabled'], default: 'active' },
+    sessionVersion: { type: Number, default: 0 },
+    passwordResetTokenHash: { type: String, index: true, select: false },
+    passwordResetExpiresAt: { type: Date, select: false },
   },
   { timestamps: true },
 )

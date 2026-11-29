@@ -160,14 +160,13 @@ function HomePage() {
   const checkout = async (
     method: PaymentMethod,
     address: { line1: string; city: string; state: string; postalCode: string; country: string },
-    paymentDetails?: { cardNumber?: string; email?: string },
   ) => {
     if (!getSavedUser()) {
       window.location.href = '/login?return=/'
       return
     }
     try {
-      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address, paymentDetails })
+      await createOrder({ items: cartItems, paymentMethod: method, shippingAddress: address })
       await clearCart()
       setCartItems([])
       setCartOpen(false)

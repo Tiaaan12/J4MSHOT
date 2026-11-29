@@ -48,6 +48,7 @@ function AuthPage({ mode }: AuthPageProps) {
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <button disabled={loading} className="w-full rounded-lg bg-[#e85d4a] px-4 py-3 font-bold text-white transition hover:bg-[#193b36] disabled:opacity-60">{loading ? 'Please wait...' : isSignup ? 'Create account' : 'Log in'}</button>
         </form>
+        {!isSignup && <p className="mt-4 text-center text-sm"><Link href="/forgot-password" className="font-bold text-[#e85d4a]">Forgot your password?</Link></p>}
         <p className="mt-6 text-center text-sm text-[#52645e]">{isSignup ? 'Already have an account? ' : 'New to Jamshot? '}<Link href={isSignup ? '/login' : '/signup'} className="font-bold text-[#e85d4a]">{isSignup ? 'Log in' : 'Sign up'}</Link></p>
       </section>
     </main>

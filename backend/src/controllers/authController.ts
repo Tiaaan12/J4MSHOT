@@ -1,8 +1,14 @@
+import { createHash, randomBytes } from 'node:crypto'
 import type { Request, Response, NextFunction } from 'express'
-import { authenticateUser, createSession, createUser, getUserFromRequest, normalizeEmail } from '../auth.js'
+import { authenticateUser, createSession, createUser, getUserFromRequest, hashPassword, normalizeEmail } from '../auth.js'
 import { Admin } from '../models/Admin.js'
 import { Customer } from '../models/Customer.js'
 import { User } from '../models/User.js'
+import { sendPasswordResetEmail } from '../email.js'
+
+const PASSWORD_RESET_TTL_MS = 20 * 60 * 1000
+const PASSWORD_RESET_RESPONSE = 'If an account exists for that email, a password reset link will be sent.'
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export async function signUp(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
@@ -17,7 +23,7 @@ export async function signUp(request: Request, response: Response, next: NextFun
     } else if (user.role === 'admin') {
       await Admin.create({ userId: user.id })
     }
-    response.status(201).json({ user, token: createSession(user.id) })
+    response.status(201).json({ user, token: await createSession(user.id) })
   } catch (error: unknown) {
     if (error instanceof Error && error.message.includes('duplicate key')) {
       response.status(409).json({ message: 'An account with that email already exists.' })
@@ -35,7 +41,96 @@ export async function logIn(request: Request, response: Response, next: NextFunc
       response.status(401).json({ message: 'Email or password is incorrect.' })
       return
     }
-    response.json({ user, token: createSession(user.id) })
+    response.json({ user, token: await createSession(user.id) })
+  } catch (error: unknown) {
+    next(error)
+  }
+}
+
+export async function requestPasswordReset(request: Request, response: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = request.body && typeof request.body === 'object' ? request.body as Record<string, unknown> : {}
+    const email = typeof body.email === 'string' ? normalizeEmail(body.email) : ''
+    if (!emailPattern.test(email)) {
+      response.status(202).json({ message: PASSWORD_RESET_RESPONSE })
+      return
+    }
+
+    const user = await User.findOne({ email, accountStatus: 'active' }).select('_id email').exec()
+    if (user) {
+      const token = randomBytes(32).toString('hex')
+      const tokenHash = createHash('sha256').update(token).digest('hex')
+      const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS)
+      const resetRecord = await User.updateOne(
+        { _id: user._id, accountStatus: 'active' },
+        { $set: { passwordResetTokenHash: tokenHash, passwordResetExpiresAt: expiresAt } },
+      ).exec()
+
+      if (resetRecord.modifiedCount === 1) {
+        try {
+          await sendPasswordResetEmail(user.email, token)
+        } catch (error: unknown) {
+          console.error('Password reset email delivery failed:', error instanceof Error ? error.message : 'Unknown email delivery error.')
+        }
+      }
+    }
+
+    response.status(202).json({ message: PASSWORD_RESET_RESPONSE })
+  } catch (error: unknown) {
+    next(error)
+  }
+}
+
+export async function resetPassword(request: Request, response: Response, next: NextFunction): Promise<void> {
+  try {
+    const body = request.body && typeof request.body === 'object' ? request.body as Record<string, unknown> : {}
+    const token = typeof body.token === 'string' ? body.token : ''
+    const password = typeof body.password === 'string' ? body.password : ''
+    const confirmPassword = typeof body.confirmPassword === 'string' ? body.confirmPassword : ''
+
+    if (!/^[a-f\d]{64}$/i.test(token)) {
+      response.status(400).json({ message: 'This password reset link is invalid or expired.' })
+      return
+    }
+    if (password.length < 10) {
+      response.status(400).json({ message: 'Password must be at least 10 characters.' })
+      return
+    }
+    if (password !== confirmPassword) {
+      response.status(400).json({ message: 'Passwords do not match.' })
+      return
+    }
+
+    const tokenHash = createHash('sha256').update(token).digest('hex')
+    const validToken = await User.exists({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: new Date() },
+    })
+    if (!validToken) {
+      response.status(400).json({ message: 'This password reset link is invalid or expired.' })
+      return
+    }
+
+    const passwordHash = await hashPassword(password)
+    const user = await User.findOneAndUpdate(
+      {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: { $gt: new Date() },
+        accountStatus: 'active',
+      },
+      {
+        $set: { passwordHash },
+        $unset: { passwordResetTokenHash: 1, passwordResetExpiresAt: 1 },
+        $inc: { sessionVersion: 1 },
+      },
+      { new: true, runValidators: true },
+    ).exec()
+    if (!user) {
+      response.status(400).json({ message: 'This password reset link is invalid or expired.' })
+      return
+    }
+
+    response.json({ message: 'Password updated. Please log in with your new password.' })
   } catch (error: unknown) {
     next(error)
   }

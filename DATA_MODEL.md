@@ -48,6 +48,9 @@ erDiagram
     string passwordHash
     enum role "user|admin"
     enum accountStatus "active|disabled"
+    number sessionVersion
+    string passwordResetTokenHash
+    datetime passwordResetExpiresAt
   }
   CUSTOMER {
     ObjectId _id PK
@@ -150,9 +153,12 @@ Cart updates do not create an order or change inventory. Checkout recalculates
 subtotal, shipping, and total from database records.
 
 Payment and fulfillment status are separate:
-- Card/PayPal checkout is simulated and starts `paid`.
-- Cash on delivery starts `pending` and may be paid after fulfillment reaches
-  `delivered`.
+- Checkout currently accepts cash on delivery only, and its payment starts
+  `pending`. It may be marked paid after fulfillment reaches `delivered`.
+- Card and PayPal are not processed by the order API. Integrate a payment
+  provider and verify its server-side confirmation before enabling online
+  checkout. Admin payment-status updates are manual and do not verify a
+  provider transaction.
 - Fulfillment status is `pending`, `processing`, `shipped`, `delivered`,
   or `cancelled`.
 - Cancellation restores inventory. Only authorized or paid payments become
@@ -174,12 +180,17 @@ edits remain approved and continue to contribute to product rating averages.
 - JWT bearer tokens expire after eight hours.
 - Admin endpoints require both authentication and role authorization.
 - Customer order endpoints resolve ownership from the token.
+- Disabled accounts are rejected on every authenticated request, including
+  requests with previously issued tokens.
+- Password reset tokens are SHA-256 hashed in MongoDB, expire after 20 minutes,
+  and are atomically consumed once. Resetting a password increments the user's
+  session version so existing JWTs are rejected.
 - Public signup cannot assign admin roles.
 - Helmet, CORS restrictions, request payload limits, and login rate limiting
   are enabled.
 - Mongoose validation and ObjectId checks protect IDs and quantities.
 - Checkout uses MongoDB transactions and $gte inventory guards.
-- Raw card data and sensitive payment credentials are not stored.
+- The checkout UI does not collect card data or PayPal credentials.
 - Review image fields are URL-only in this implementation; real file uploads
   require a file-storage service and MIME/size validation in a later phase.
 
