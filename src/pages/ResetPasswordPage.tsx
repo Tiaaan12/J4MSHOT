@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from '../components/Link'
 import { logOut, resetPassword } from '../lib/api'
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 
 function ResetPasswordPage() {
   const token = new URLSearchParams(window.location.hash.slice(1)).get('token') ?? ''

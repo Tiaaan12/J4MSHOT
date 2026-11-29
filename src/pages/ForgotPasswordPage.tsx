@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from '../components/Link'
 import { requestPasswordReset } from '../lib/api'
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 
 function ForgotPasswordPage() {
   const [email, setEmail] = useState('')

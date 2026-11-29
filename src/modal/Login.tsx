@@ -1,4 +1,4 @@
-import jamshot from '../assets/jamshot.png'
+import jamshot from '../assets/JAMSHOT.png'
 import { useState, type FormEvent } from 'react'
 import { logIn, saveAuth, signUp } from '../lib/api'
 

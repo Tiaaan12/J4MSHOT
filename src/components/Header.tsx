@@ -1,5 +1,5 @@
 import Icon from './Icon'
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 import { getSavedUser } from '../lib/api'
 
 type HeaderProps = {

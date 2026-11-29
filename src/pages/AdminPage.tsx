@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 import {
   correctAdminOrderStatus,
   createAdminProduct,

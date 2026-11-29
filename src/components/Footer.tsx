@@ -1,4 +1,4 @@
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 
 function Footer() {
   return (

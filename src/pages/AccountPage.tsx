@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import JAMSHOT from '../assets/jamshot.png'
+import JAMSHOT from '../assets/JAMSHOT.png'
 import { Link } from '../components/Link'
 import Icon from '../components/Icon'
 import { resolveProductImage } from '../lib/productImages'
