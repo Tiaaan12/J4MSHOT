@@ -7,7 +7,7 @@ export type User = {
 
 type AuthResponse = { user: User }
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
+const API_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:5000' : '')
 const CSRF_STORAGE_KEY = 'jamshot-csrf-token'
 const ACTIVITY_STORAGE_KEY = 'jamshot-last-activity'
 let csrfToken: string | null = sessionStorage.getItem(CSRF_STORAGE_KEY)
