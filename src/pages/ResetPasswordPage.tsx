@@ -23,7 +23,7 @@ function ResetPasswordPage() {
     setLoading(true)
     try {
       const result = await resetPassword({ token, password, confirmPassword })
-      logOut()
+      void logOut().catch(() => undefined)
       setMessage(result.message)
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : 'Unable to reset your password.')

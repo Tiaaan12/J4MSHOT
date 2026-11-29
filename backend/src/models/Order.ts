@@ -32,11 +32,16 @@ const orderSchema = new mongoose.Schema(
     shipping: { type: Number, required: true, min: 0 },
     total: { type: Number, required: true, min: 0 },
     fulfillmentStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], default: 'pending', index: true },
+    deliveredAt: { type: Date },
     shippingAddress: { type: addressSchema, required: true },
     statusHistory: {
       type: [{
         status: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'], required: true },
         changedAt: { type: Date, default: Date.now },
+        previousStatus: { type: String, enum: ['pending', 'processing', 'shipped', 'delivered', 'cancelled'] },
+        changedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        reason: { type: String, trim: true, maxlength: 500 },
+        isCorrection: { type: Boolean, default: false },
       }],
       default: [],
       _id: false,

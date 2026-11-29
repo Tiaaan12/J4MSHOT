@@ -177,7 +177,11 @@ edits remain approved and continue to contribute to product rating averages.
 
 - Passwords use bcrypt for new accounts and bcrypt/scrypt compatibility for
   existing accounts.
-- JWT bearer tokens expire after eight hours.
+- JWT session cookies expire after eight hours.
+- Authentication uses HTTP-only session cookies; cookie SameSite can be configured
+  for same-site or HTTPS cross-site deployments.
+- Mutating API requests require a matching CSRF cookie/header and the configured
+  exact frontend origin.
 - Admin endpoints require both authentication and role authorization.
 - Customer order endpoints resolve ownership from the token.
 - Disabled accounts are rejected on every authenticated request, including

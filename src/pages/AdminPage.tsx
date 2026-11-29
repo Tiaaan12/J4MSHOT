@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import JAMSHOT from '../assets/jamshot.png'
 import {
+  correctAdminOrderStatus,
   createAdminProduct,
   getAdminOrders,
   getAdminProducts,
@@ -12,12 +13,12 @@ import {
   deleteAdminProduct,
   type AdminOrder,
   type AdminProduct,
-  type User,
+  type AdminCustomer,
 } from '../lib/api'
 import { Link } from '../components/Link'
 import { resolveProductImage } from '../lib/productImages'
 
-type AdminUser = User & { createdAt: string; phone?: string; addresses?: Array<{ line1: string; city: string; state: string; postalCode: string; country: string }> }
+type AdminUser = AdminCustomer
 type Tab = 'overview' | 'orders' | 'products' | 'customers'
 
 function AdminPage() {
@@ -29,6 +30,11 @@ function AdminPage() {
   const [error, setError] = useState('')
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null)
   const [deletingProduct, setDeletingProduct] = useState<AdminProduct | null>(null)
+  const [viewingOrder, setViewingOrder] = useState<AdminOrder | null>(null)
+  const [viewingCustomer, setViewingCustomer] = useState<AdminUser | null>(null)
+  const [correctingOrder, setCorrectingOrder] = useState<AdminOrder | null>(null)
+  const [correctionStatus, setCorrectionStatus] = useState<'pending' | 'processing' | 'shipped'>('processing')
+  const [correctionReason, setCorrectionReason] = useState('')
   const [productSearch, setProductSearch] = useState('')
   const [addImage, setAddImage] = useState('')
 
@@ -65,12 +71,51 @@ function AdminPage() {
     )
   }
 
-  const revenue = orders.filter((order) => order.fulfillmentStatus !== 'cancelled').reduce((sum, order) => sum + order.total, 0)
+  const revenue = orders.reduce((sum, order) => {
+    if (order.fulfillmentStatus === 'cancelled' || order.payment?.status !== 'paid' || !order.payment.paidAt) return sum
+    return sum + order.payment.amount
+  }, 0)
   const pending = orders.filter((order) => ['pending', 'processing'].includes(order.fulfillmentStatus)).length
 
   async function changeOrderStatus(id: string, fulfillmentStatus: AdminOrder['fulfillmentStatus']) {
-    const result = await updateAdminOrder(id, fulfillmentStatus)
-    setOrders((items) => items.map((item) => item._id === id ? { ...item, fulfillmentStatus: result.order.fulfillmentStatus } : item))
+    try {
+      const result = await updateAdminOrder(id, fulfillmentStatus)
+      setOrders((items) => items.map((item) => item._id === id ? {
+        ...item,
+        fulfillmentStatus: result.order.fulfillmentStatus,
+        deliveredAt: result.order.deliveredAt ?? item.deliveredAt,
+        statusHistory: result.order.statusHistory ?? item.statusHistory,
+      } : item))
+      setError('')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to update order status.')
+    }
+  }
+
+  async function correctOrderStatus(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!correctingOrder) return
+    try {
+      const result = await correctAdminOrderStatus(correctingOrder._id, correctionStatus, correctionReason)
+      setOrders((items) => items.map((item) => item._id === correctingOrder._id ? {
+        ...item,
+        fulfillmentStatus: result.order.fulfillmentStatus,
+        deliveredAt: result.order.deliveredAt ?? item.deliveredAt,
+        statusHistory: result.order.statusHistory ?? item.statusHistory,
+      } : item))
+      setCorrectingOrder(null)
+      setCorrectionReason('')
+      setError('')
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : 'Unable to correct order status.')
+    }
+  }
+
+  function requestOrderCorrection(order: AdminOrder) {
+    const previousStatus = order.statusHistory[order.statusHistory.length - 1]?.previousStatus
+    setCorrectionStatus(previousStatus && ['pending', 'processing', 'shipped'].includes(previousStatus) ? previousStatus : 'processing')
+    setCorrectionReason('')
+    setCorrectingOrder(order)
   }
 
   async function toggleProduct(product: AdminProduct) {
@@ -138,16 +183,16 @@ function AdminPage() {
       <aside className="fixed left-0 top-0 hidden h-screen w-64 flex-col bg-[#193b36] p-6 text-white md:flex">
         <div className="flex items-center gap-3"><img src={JAMSHOT} alt="Jamshot" className="size-12 rounded-xl object-cover" /><div><strong>Jamshot</strong><p className="text-xs text-[#b7c0b9]">Seller center</p></div></div>
         <nav className="mt-8 space-y-1">{(['overview', 'orders', 'products', 'customers'] as Tab[]).map((item) => <button key={item} onClick={() => setTab(item)} className={`w-full rounded-lg px-4 py-2.5 text-left text-sm capitalize ${tab === item ? 'bg-[#e85d4a] text-white' : 'text-[#dce4df] hover:bg-white/10'}`}>{item}</button>)}</nav>
-        <div className="mt-auto"><Link href="/" className="block rounded-lg border border-white/30 px-4 py-3 text-center text-sm font-bold no-underline">View shop</Link><button onClick={() => { logOut(); window.location.href = '/login' }} className="mt-3 w-full px-4 py-2 text-sm text-[#dce4df]">Log out</button></div>
+        <div className="mt-auto"><Link href="/" className="block rounded-lg border border-white/30 px-4 py-3 text-center text-sm font-bold no-underline">View shop</Link><button onClick={() => { void logOut().catch(() => undefined).finally(() => { window.location.href = '/login' }) }} className="mt-3 w-full px-4 py-2 text-sm text-[#dce4df]">Log out</button></div>
       </aside>
       <section className="md:ml-64">
         <header className="flex items-center justify-between border-b border-[#ded8cb] bg-white px-5 py-4 md:px-8"><div><p className="text-xs text-[#7a847c]">Welcome back,</p><h1 className="font-serif text-2xl">{currentUser.name}</h1></div><Link href="/" className="text-sm font-bold text-[#e85d4a] md:hidden">View shop</Link></header>
         <div className="p-5 md:p-8">
           {error && <p className="mb-5 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <div className="mb-6 flex gap-2 overflow-x-auto md:hidden">{(['overview', 'orders', 'products', 'customers'] as Tab[]).map((item) => <button key={item} onClick={() => setTab(item)} className={`rounded-full px-4 py-2 text-sm capitalize ${tab === item ? 'bg-[#e85d4a] text-white' : 'bg-white'}`}>{item}</button>)}</div>
-          {tab === 'overview' && <><h2 className="mb-5 font-serif text-3xl">Business overview</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Revenue" value={`$${revenue.toFixed(2)}`} /><Metric label="Orders" value={String(orders.length)} /><Metric label="Pending" value={String(pending)} /><Metric label="Customers" value={String(users.length)} /></div><section className="mt-6 rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Recent orders</h3><OrderTable orders={orders.slice(0, 5)} onStatusChange={changeOrderStatus} /></section></>}
-          {tab === 'orders' && <><h2 className="mb-5 font-serif text-3xl">Orders</h2><section className="rounded-2xl bg-white p-5"><OrderTable orders={orders} onStatusChange={changeOrderStatus} /></section></>}
-          {tab === 'customers' && <><h2 className="mb-5 font-serif text-3xl">Customers</h2><section className="overflow-x-auto rounded-2xl bg-white p-5"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b"><th className="py-3">Name</th><th>Email</th><th>Phone</th><th>Address</th><th>Role</th><th>Joined</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-[#eee9df]"><td className="py-3"><strong>{user.name}</strong></td><td>{user.email}</td><td>{user.phone || <span className="text-[#9aa39d]">Not provided</span>}</td><td className="max-w-[220px] py-3 text-xs text-[#64736c]">{user.addresses?.[0] ? `${user.addresses[0].line1}, ${user.addresses[0].city}, ${user.addresses[0].state} ${user.addresses[0].postalCode}` : 'No address'}</td><td className="capitalize">{user.role}</td><td>{new Date(user.createdAt).toLocaleDateString()}</td></tr>)}</tbody></table></section></>}
+          {tab === 'overview' && <><h2 className="mb-5 font-serif text-3xl">Business overview</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Net paid revenue" value={`$${revenue.toFixed(2)}`} /><Metric label="Orders" value={String(orders.length)} /><Metric label="Pending" value={String(pending)} /><Metric label="Customers" value={String(users.length)} /></div><p className="mt-3 text-xs text-[#7a847c]">Revenue includes paid, non-cancelled transactions and excludes recorded refunds.</p><section className="mt-6 rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Recent orders</h3><OrderTable orders={orders.slice(0, 5)} onStatusChange={changeOrderStatus} onView={setViewingOrder} onCorrect={requestOrderCorrection} /></section></>}
+          {tab === 'orders' && <><h2 className="mb-5 font-serif text-3xl">Orders</h2><section className="rounded-2xl bg-white p-5"><OrderTable orders={orders} onStatusChange={changeOrderStatus} onView={setViewingOrder} onCorrect={requestOrderCorrection} /></section></>}
+          {tab === 'customers' && <><h2 className="mb-5 font-serif text-3xl">Customers</h2><section className="overflow-x-auto rounded-2xl bg-white p-5"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b"><th className="py-3">Name</th><th>Email</th><th>Phone</th><th>Total orders</th><th>Account status</th><th>Joined</th><th className="text-right">Actions</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-[#eee9df]"><td className="py-3"><strong>{user.name}</strong></td><td>{user.email}</td><td>{user.phone || <span className="text-[#9aa39d]">Not provided</span>}</td><td>{user.totalOrders}</td><td><span className={`rounded-full px-3 py-1 text-xs capitalize ${user.accountStatus === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>{user.accountStatus}</span></td><td>{new Date(user.createdAt).toLocaleDateString()}</td><td className="text-right"><button onClick={() => setViewingCustomer(user)} className="font-bold text-[#193b36] hover:text-[#2f6b55]">View profile</button></td></tr>)}</tbody></table>{users.length === 0 && <p className="py-8 text-center text-sm text-[#7a847c]">No customer accounts yet.</p>}</section></>}
           {tab === 'products' && (
             <>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><h2 className="font-serif text-3xl">Products</h2><div className="flex items-center gap-3"><input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Search name or category..." className="cursor-text rounded-full border border-[#d7d2c8] bg-white px-4 py-2.5 text-sm outline-none focus:border-[#e85d4a]" /><span className="text-sm text-[#7a847c]">{products.length} listings</span></div></div>

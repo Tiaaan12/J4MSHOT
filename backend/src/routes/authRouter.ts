@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { getCurrentUser, logIn, requestPasswordReset, resetPassword, signUp, updateCurrentCustomer } from '../controllers/authController.js'
+import { getCsrfToken, getCurrentUser, logIn, logOut, requestPasswordReset, resetPassword, signUp, updateCurrentCustomer } from '../controllers/authController.js'
 import { requireUser } from '../auth.js'
 
 export const authRouter = Router()
@@ -41,6 +41,8 @@ const passwordResetLimiter = rateLimit({
 
 authRouter.post('/auth/signup', signupLimiter, signUp)
 authRouter.post('/auth/login', loginLimiter, logIn)
+authRouter.get('/auth/csrf', getCsrfToken)
+authRouter.post('/auth/logout', logOut)
 authRouter.post('/auth/forgot-password', passwordResetRequestLimiter, requestPasswordReset)
 authRouter.post('/auth/reset-password', passwordResetLimiter, resetPassword)
 authRouter.get('/auth/me', getCurrentUser)

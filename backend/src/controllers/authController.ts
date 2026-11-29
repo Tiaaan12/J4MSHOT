@@ -5,6 +5,7 @@ import { Admin } from '../models/Admin.js'
 import { Customer } from '../models/Customer.js'
 import { User } from '../models/User.js'
 import { sendPasswordResetEmail } from '../email.js'
+import { clearSessionCookie, issueCsrfToken, setSessionCookie } from '../sessionCookies.js'
 
 const PASSWORD_RESET_TTL_MS = 20 * 60 * 1000
 const PASSWORD_RESET_RESPONSE = 'If an account exists for that email, a password reset link will be sent.'
@@ -23,7 +24,8 @@ export async function signUp(request: Request, response: Response, next: NextFun
     } else if (user.role === 'admin') {
       await Admin.create({ userId: user.id })
     }
-    response.status(201).json({ user, token: await createSession(user.id) })
+    setSessionCookie(response, await createSession(user.id))
+    response.status(201).json({ user })
   } catch (error: unknown) {
     if (error instanceof Error && error.message.includes('duplicate key')) {
       response.status(409).json({ message: 'An account with that email already exists.' })
@@ -41,10 +43,20 @@ export async function logIn(request: Request, response: Response, next: NextFunc
       response.status(401).json({ message: 'Email or password is incorrect.' })
       return
     }
-    response.json({ user, token: await createSession(user.id) })
+    setSessionCookie(response, await createSession(user.id))
+    response.json({ user })
   } catch (error: unknown) {
     next(error)
   }
+}
+
+export function getCsrfToken(request: Request, response: Response): void {
+  response.json({ csrfToken: issueCsrfToken(request, response) })
+}
+
+export function logOut(_request: Request, response: Response): void {
+  clearSessionCookie(response)
+  response.status(204).end()
 }
 
 export async function requestPasswordReset(request: Request, response: Response, next: NextFunction): Promise<void> {
@@ -139,6 +151,7 @@ export async function resetPassword(request: Request, response: Response, next: 
 export async function getCurrentUser(request: Request, response: Response): Promise<void> {
   const user = await getUserFromRequest(request)
   if (!user) {
+    clearSessionCookie(response)
     response.json({ user: null })
     return
   }
@@ -150,6 +163,7 @@ export async function updateCurrentCustomer(request: Request, response: Response
   try {
     const user = await getUserFromRequest(request)
     if (!user) {
+      clearSessionCookie(response)
       response.status(401).json({ message: 'Please log in to continue.' })
       return
     }

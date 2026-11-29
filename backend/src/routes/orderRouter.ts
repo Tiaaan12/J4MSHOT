@@ -5,6 +5,7 @@ import {
   listAllOrders,
   listOwnOrders,
   updateOrderStatus,
+  correctOrderStatus,
   updatePaymentStatus,
   payCashOnDelivery,
 } from '../controllers/orderController.js'
@@ -16,4 +17,5 @@ orderRouter.post('/orders', requireUser, createOrder)
 orderRouter.post('/orders/:id/pay-cod', requireUser, payCashOnDelivery)
 orderRouter.get('/admin/orders', requireUser, requireAdmin, listAllOrders)
 orderRouter.patch('/admin/orders/:id', requireUser, requireAdmin, updateOrderStatus)
+orderRouter.patch('/admin/orders/:id/correction', requireUser, requireAdmin, correctOrderStatus)
 orderRouter.patch('/admin/orders/:id/payment', requireUser, requireAdmin, updatePaymentStatus)

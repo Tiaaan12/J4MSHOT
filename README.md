@@ -61,7 +61,7 @@ flowchart LR
   Browser --> Assets["Local product and brand assets"]
 ```
 
-The frontend calls the API through `VITE_API_URL` and sends a bearer token for authenticated operations. The backend validates requests, applies authentication and role checks where required, and reads or updates MongoDB through Mongoose. Product catalog assets are maintained in the frontend repository.
+The frontend calls the API through `VITE_API_URL`; the backend issues an HTTP-only session cookie and validates it for authenticated operations. The backend validates requests, applies authentication and role checks where required, and reads or updates MongoDB through Mongoose. Product catalog assets are maintained in the frontend repository.
 
 ## Technology
 
@@ -70,7 +70,7 @@ The frontend calls the API through `VITE_API_URL` and sends a bearer token for a
 | Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4 |
 | Backend | Node.js, Express 5, TypeScript |
 | Database | MongoDB 8, Mongoose 9 |
-| Authentication | JWT bearer tokens and bcrypt password hashing |
+| Authentication | JWT session cookies, CSRF protection, and bcrypt password hashing |
 | Local database option | Docker Compose |
 
 ## Run locally
@@ -158,6 +158,7 @@ The root `.env.example` contains safe local defaults. Values in `.env` are loade
 | `SMTP_USER` | Must be set for password resets | SMTP authentication username. |
 | `SMTP_PASSWORD` | Must be set for password resets | SMTP authentication password; keep it private. |
 | `SMTP_FROM` | Must be set for password resets | Verified sender address for reset emails. |
+| `AUTH_COOKIE_SAME_SITE` | `lax` | Cookie SameSite policy (`strict`, `lax`, or `none`). `none` is for cross-site frontend/API deployments and requires HTTPS. |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Allowed browser origin for CORS. |
 | `VITE_API_URL` | `http://localhost:5000` | API base URL used by the frontend. |
 | `MONGODB_DNS_SERVERS` | Unset | Optional comma-separated DNS servers for MongoDB SRV resolution. |
@@ -179,12 +180,12 @@ Restart the relevant development process after changing environment values. Vari
 
 ## API overview
 
-All API routes are prefixed with `/api`. Protected routes require a bearer token; seller operations additionally require the admin role.
+All API routes are prefixed with `/api`. Protected routes require the session cookie; seller operations additionally require the admin role.
 
 | Area | Routes | Access |
 |---|---|---|
 | Health | `GET /health` | Public |
-| Authentication | `POST /auth/signup`, `POST /auth/login`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `PATCH /auth/me/profile` | Public or signed-in customer |
+| Authentication | `GET /auth/csrf`, `POST /auth/signup`, `POST /auth/login`, `POST /auth/logout`, `POST /auth/forgot-password`, `POST /auth/reset-password`, `GET /auth/me`, `PATCH /auth/me/profile` | Public or signed-in customer |
 | Catalog | `GET /products`, `GET /categories`, `GET /products/:id/reviews` | Public |
 | Cart | `GET /cart`, `PUT /cart`, `DELETE /cart` | Signed-in customer |
 | Orders | `POST /orders`, `GET /orders/me`, `POST /orders/:id/pay-cod` | Signed-in customer |
@@ -239,10 +240,12 @@ For the entity relationship diagram, collection descriptions, checkout rules, an
 
 ## Security and limitations
 
-- Passwords are hashed; JWTs expire after eight hours. Admin endpoints enforce authentication and role authorization.
+- Passwords are hashed; JWT session cookies are HTTP-only, SameSite-configured, Secure in production, expire after eight hours, and are checked against the account session version. Admin endpoints enforce authentication and role authorization.
+- Sessions automatically log out after 30 minutes without pointer, keyboard, touch, or scroll activity. Activity timestamps synchronize across tabs.
+- Authentication no longer relies on a JWT in `localStorage`; only non-secret display data remains there. Mutating API requests require an HTTP-only CSRF cookie, a matching `X-CSRF-Token` header, and the configured exact origin.
 - Disabled accounts are rejected on authenticated requests, including requests using previously issued JWTs.
 - Helmet, a configured CORS origin, request-size limits, login/signup rate limiting, and MongoDB validation are enabled.
-- The frontend stores the JWT in browser `localStorage`; protect shared devices and use HTTPS in deployed environments.
+- The frontend stores non-secret display data in browser `localStorage`; use HTTPS in deployed environments.
 - Password reset uses SMTP configured by `SMTP_*`, a single-use hashed token expiring after 20 minutes, and IP-based rate limits. Configure a real SMTP account before enabling it in deployment.
 - Checkout currently supports cash on delivery only. Card and PayPal payments require a provider integration; admin payment-status updates are manual and do not verify a provider transaction.
 - Docker Compose is a local MongoDB development setup, not a production deployment. It binds the unauthenticated database to loopback; production needs MongoDB authentication and private networking.

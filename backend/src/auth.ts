@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { User, type UserDocument } from './models/User.js'
 import { env } from './config/env.js'
+import { readSessionCookie } from './sessionCookies.js'
 
 const scrypt = promisify(scryptCallback)
 export type PublicUser = {
@@ -51,11 +52,11 @@ export async function createSession(userId: string): Promise<string> {
 }
 
 export async function getUserFromRequest(request: Request): Promise<PublicUser | null> {
-  const authorization = request.header('authorization')
-  if (!authorization?.startsWith('Bearer ')) return null
+  const token = readSessionCookie(request)
+  if (!token) return null
   if (!env.jwtSecret) return null
   try {
-    const payload = jwt.verify(authorization.slice(7), env.jwtSecret, { issuer: 'jamshot' })
+    const payload = jwt.verify(token, env.jwtSecret, { issuer: 'jamshot' })
     const userId = typeof payload === 'object' && typeof payload.sub === 'string' ? payload.sub : null
     const tokenVersion = typeof payload === 'object' && typeof payload.ver === 'number' ? payload.ver : 0
     if (!userId) return null

@@ -111,6 +111,7 @@ export async function createOrder(request: Request, response: Response, next: Ne
 export async function listAllOrders(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const orders = await Order.find()
+      .select('orderNumber customerId items subtotal shipping total fulfillmentStatus deliveredAt shippingAddress statusHistory createdAt updatedAt')
       .populate({
         path: 'customerId',
         select: 'phone addresses userId',
@@ -119,13 +120,22 @@ export async function listAllOrders(_request: Request, response: Response, next:
       .sort({ createdAt: -1 })
       .lean()
       .exec()
-    const payments = await Payment.find({ orderId: { $in: orders.map((order) => order._id) } }).lean().exec()
+    const payments = await Payment.find({ orderId: { $in: orders.map((order) => order._id) } })
+      .select('orderId method status amount transactionReference paidAt createdAt updatedAt')
+      .lean()
+      .exec()
     const paymentByOrder = new Map(payments.map((payment) => [payment.orderId.toString(), payment]))
     response.json({
       orders: orders.map((order) => {
-        const customer = order.customerId as unknown as { phone?: string; addresses?: unknown[]; userId?: { name?: string; email?: string } } | null
+        const customer = order.customerId as unknown as { phone?: string; addresses?: unknown[]; userId?: { _id?: mongoose.Types.ObjectId; name?: string; email?: string } } | null
         const flattenedCustomer = customer
-          ? { name: customer.userId?.name ?? 'Customer', email: customer.userId?.email ?? '', phone: customer.phone, addresses: customer.addresses }
+          ? {
+            id: customer.userId?._id?.toString(),
+            name: customer.userId?.name ?? 'Customer',
+            email: customer.userId?.email ?? '',
+            phone: customer.phone,
+            addresses: customer.addresses,
+          }
           : null
         return { ...order, customerId: flattenedCustomer, payment: paymentByOrder.get(order._id.toString()) ?? null }
       }),
@@ -153,25 +163,150 @@ export async function updateOrderStatus(request: Request, response: Response, ne
       response.status(404).json({ message: 'Order not found.' })
       return
     }
-    const order = await Order.findByIdAndUpdate(
-      orderId,
-      { fulfillmentStatus, $push: { statusHistory: { status: fulfillmentStatus, changedAt: new Date() } } },
-      { new: true, runValidators: true },
-    ).exec()
-    if (!order) return
-    if (fulfillmentStatus === 'cancelled' && existingOrder.fulfillmentStatus !== 'cancelled') {
-      for (const item of order.items) {
-        await Product.findByIdAndUpdate(item.productId, { $inc: { inventory: item.quantity } }).exec()
-      }
-      const payment = await Payment.findOne({ orderId: order._id }).exec()
-      if (payment && ['paid', 'authorized'].includes(payment.status)) {
-        payment.status = 'refunded'
-        await payment.save()
-      }
+    if (['delivered', 'cancelled'].includes(existingOrder.fulfillmentStatus)) {
+      response.status(409).json({ message: 'Delivered or cancelled orders require a status correction with a reason.' })
+      return
     }
-    response.json({ order })
+    if (fulfillmentStatus === existingOrder.fulfillmentStatus) {
+      response.json({ order: existingOrder })
+      return
+    }
+    const actor = response.locals.user as { id: string }
+    const session = await mongoose.startSession()
+    let updatedOrder: Awaited<ReturnType<typeof Order.findById>> = null
+    let conflict = false
+    try {
+      await session.withTransaction(async () => {
+        const changedAt = new Date()
+        const update: Record<string, unknown> = {
+          $set: { fulfillmentStatus },
+          $push: {
+            statusHistory: {
+              status: fulfillmentStatus,
+              previousStatus: existingOrder.fulfillmentStatus,
+              changedAt,
+              changedBy: new mongoose.Types.ObjectId(actor.id),
+            },
+          },
+        }
+        if (fulfillmentStatus === 'delivered') update.$set = { fulfillmentStatus, deliveredAt: changedAt }
+        updatedOrder = await Order.findOneAndUpdate(
+          { _id: orderId, fulfillmentStatus: { $nin: ['delivered', 'cancelled'] } },
+          update,
+          { new: true, runValidators: true, session },
+        ).exec()
+        if (!updatedOrder) {
+          conflict = true
+          return
+        }
+        if (fulfillmentStatus === 'cancelled') {
+          for (const item of existingOrder.items) {
+            await Product.updateOne({ _id: item.productId }, { $inc: { inventory: item.quantity } }).session(session).exec()
+          }
+          const payment = await Payment.findOne({ orderId }).session(session).exec()
+          if (payment && ['paid', 'authorized'].includes(payment.status)) {
+            payment.status = 'refunded'
+            await payment.save({ session })
+          }
+        }
+      })
+    } finally {
+      await session.endSession()
+    }
+    if (conflict || !updatedOrder) {
+      response.status(409).json({ message: 'The order status changed before this update could be applied.' })
+      return
+    }
+    response.json({ order: updatedOrder })
   } catch (error: unknown) {
     next(error)
+  }
+}
+
+export async function correctOrderStatus(request: Request, response: Response, next: NextFunction): Promise<void> {
+  const session = await mongoose.startSession()
+  try {
+    const orderId = String(request.params.id)
+    const { fulfillmentStatus, reason } = request.body as { fulfillmentStatus?: string; reason?: string }
+    const correctionStatuses = ['pending', 'processing', 'shipped']
+    if (!mongoose.isValidObjectId(orderId) || !fulfillmentStatus || !correctionStatuses.includes(fulfillmentStatus)) {
+      response.status(400).json({ message: 'A valid order and non-terminal correction status are required.' })
+      return
+    }
+    if (typeof reason !== 'string' || reason.trim().length < 10 || reason.trim().length > 500) {
+      response.status(400).json({ message: 'A correction reason between 10 and 500 characters is required.' })
+      return
+    }
+    const actor = response.locals.user as { id: string }
+    let correctedOrder: Awaited<ReturnType<typeof Order.findById>> = null
+    let correctionError: { status: number; message: string } | null = null
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session).exec()
+      if (!order) {
+        correctionError = { status: 404, message: 'Order not found.' }
+        return
+      }
+      if (!['delivered', 'cancelled'].includes(order.fulfillmentStatus)) {
+        correctionError = { status: 409, message: 'Status corrections are only available for delivered or cancelled orders.' }
+        return
+      }
+      if (order.fulfillmentStatus === fulfillmentStatus) {
+        correctionError = { status: 400, message: 'Choose a different status for the correction.' }
+        return
+      }
+      if (order.fulfillmentStatus === 'cancelled') {
+        const payment = await Payment.findOne({ orderId }).session(session).exec()
+        if (payment?.status === 'refunded') {
+          correctionError = { status: 409, message: 'A cancelled order with a recorded refund cannot be reactivated.' }
+          return
+        }
+        for (const item of order.items) {
+          const inventoryUpdate = await Product.updateOne(
+            { _id: item.productId, inventory: { $gte: item.quantity } },
+            { $inc: { inventory: -item.quantity } },
+          ).session(session).exec()
+          if (inventoryUpdate.modifiedCount !== 1) {
+            throw new Error('Insufficient inventory to reactivate this cancelled order.')
+          }
+        }
+      }
+      const changedAt = new Date()
+      correctedOrder = await Order.findOneAndUpdate(
+        { _id: orderId, fulfillmentStatus: order.fulfillmentStatus },
+        {
+          $set: { fulfillmentStatus },
+          $push: {
+            statusHistory: {
+              status: fulfillmentStatus,
+              previousStatus: order.fulfillmentStatus,
+              changedAt,
+              changedBy: new mongoose.Types.ObjectId(actor.id),
+              reason: reason.trim(),
+              isCorrection: true,
+            },
+          },
+        },
+        { new: true, runValidators: true, session },
+      ).exec()
+      if (!correctedOrder) correctionError = { status: 409, message: 'The order status changed before this correction could be applied.' }
+    })
+    if (correctionError) {
+      response.status(correctionError.status).json({ message: correctionError.message })
+      return
+    }
+    if (!correctedOrder) {
+      response.status(409).json({ message: 'The order status could not be corrected.' })
+      return
+    }
+    response.json({ order: correctedOrder })
+  } catch (error: unknown) {
+    if (error instanceof Error && error.message === 'Insufficient inventory to reactivate this cancelled order.') {
+      response.status(409).json({ message: error.message })
+      return
+    }
+    next(error)
+  } finally {
+    await session.endSession()
   }
 }
 
@@ -181,6 +316,15 @@ export async function updatePaymentStatus(request: Request, response: Response, 
     const { status } = request.body as { status?: string }
     if (!mongoose.isValidObjectId(orderId) || !['pending', 'authorized', 'paid', 'failed', 'refunded'].includes(String(status))) {
       response.status(400).json({ message: 'A valid order and payment status are required.' })
+      return
+    }
+    const order = await Order.findById(orderId).select('fulfillmentStatus').exec()
+    if (!order) {
+      response.status(404).json({ message: 'Order not found.' })
+      return
+    }
+    if (['delivered', 'cancelled'].includes(order.fulfillmentStatus)) {
+      response.status(409).json({ message: 'Payment records for delivered or cancelled orders are read-only.' })
       return
     }
     const payment = await Payment.findOne({ orderId }).exec()

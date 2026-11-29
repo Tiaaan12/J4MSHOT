@@ -118,7 +118,7 @@ function AccountPage() {
               <span className="hidden sm:inline">Shop collection</span>
             </Link>
             {currentUser.role === 'admin' && <Link href="/admin" className="text-xs font-bold text-[#e85d4a] md:text-sm">Seller dashboard</Link>}
-            <button onClick={() => { logOut(); window.location.href = '/' }} className="cursor-pointer rounded-full px-2 py-2 text-xs text-[#64736c] transition hover:text-[#193b36] md:px-3 md:text-sm">Log out</button>
+            <button onClick={() => { void logOut().catch(() => undefined).finally(() => { window.location.href = '/' }) }} className="cursor-pointer rounded-full px-2 py-2 text-xs text-[#64736c] transition hover:text-[#193b36] md:px-3 md:text-sm">Log out</button>
           </div>
         </div>
       </header>
