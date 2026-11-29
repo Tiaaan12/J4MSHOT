@@ -30,10 +30,11 @@ Jamshot is a full-stack e-commerce application for discovering and buying small-
 
 ### Seller features
 
-- Review revenue, order, pending-fulfillment, and customer metrics.
+- Review confirmed paid revenue, order, pending-fulfillment, and customer metrics.
 - Create, edit, activate, hide, restock, and remove product listings.
-- Search the catalog and update order fulfillment and payment statuses.
-- View customer account and contact information.
+- Search the catalog, inspect order details, and update fulfillment statuses.
+- Correct terminal order statuses with a required reason and audit history.
+- View customer profiles, account status, order counts, and order history.
 
 ## Sample UI
 
@@ -190,7 +191,7 @@ All API routes are prefixed with `/api`. Protected routes require the session co
 | Cart | `GET /cart`, `PUT /cart`, `DELETE /cart` | Signed-in customer |
 | Orders | `POST /orders`, `GET /orders/me`, `POST /orders/:id/pay-cod` | Signed-in customer |
 | Product reviews | `POST /products/:id/reviews`, `PATCH /reviews/:id`, `DELETE /reviews/:id` | Signed-in customer |
-| Seller operations | `/admin/users`, `/admin/orders`, `/admin/products`, `/admin/reviews` and their supported create/update routes | Admin |
+| Seller operations | `/admin/users`, `/admin/orders`, `/admin/orders/:id/correction`, `/admin/orders/:id/payment`, `/admin/products`, `/admin/reviews` and their supported create/update routes | Admin |
 
 ## Project structure
 

@@ -5,6 +5,12 @@ import { Customer } from '../models/Customer.js'
 import { Order, Payment } from '../models/Order.js'
 import { Product } from '../models/Product.js'
 
+class OrderCorrectionError extends Error {
+  constructor(readonly statusCode: number, message: string) {
+    super(message)
+  }
+}
+
 export async function listOwnOrders(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
@@ -137,7 +143,9 @@ export async function listAllOrders(_request: Request, response: Response, next:
             addresses: customer.addresses,
           }
           : null
-        return { ...order, customerId: flattenedCustomer, payment: paymentByOrder.get(order._id.toString()) ?? null }
+        const deliveredAt = order.deliveredAt
+          ?? [...order.statusHistory].reverse().find((entry) => entry.status === 'delivered')?.changedAt
+        return { ...order, deliveredAt, customerId: flattenedCustomer, payment: paymentByOrder.get(order._id.toString()) ?? null }
       }),
     })
   } catch (error: unknown) {
@@ -239,26 +247,19 @@ export async function correctOrderStatus(request: Request, response: Response, n
     }
     const actor = response.locals.user as { id: string }
     let correctedOrder: Awaited<ReturnType<typeof Order.findById>> = null
-    let correctionError: { status: number; message: string } | null = null
     await session.withTransaction(async () => {
       const order = await Order.findById(orderId).session(session).exec()
-      if (!order) {
-        correctionError = { status: 404, message: 'Order not found.' }
-        return
-      }
+      if (!order) throw new OrderCorrectionError(404, 'Order not found.')
       if (!['delivered', 'cancelled'].includes(order.fulfillmentStatus)) {
-        correctionError = { status: 409, message: 'Status corrections are only available for delivered or cancelled orders.' }
-        return
+        throw new OrderCorrectionError(409, 'Status corrections are only available for delivered or cancelled orders.')
       }
       if (order.fulfillmentStatus === fulfillmentStatus) {
-        correctionError = { status: 400, message: 'Choose a different status for the correction.' }
-        return
+        throw new OrderCorrectionError(400, 'Choose a different status for the correction.')
       }
       if (order.fulfillmentStatus === 'cancelled') {
         const payment = await Payment.findOne({ orderId }).session(session).exec()
         if (payment?.status === 'refunded') {
-          correctionError = { status: 409, message: 'A cancelled order with a recorded refund cannot be reactivated.' }
-          return
+          throw new OrderCorrectionError(409, 'A cancelled order with a recorded refund cannot be reactivated.')
         }
         for (const item of order.items) {
           const inventoryUpdate = await Product.updateOne(
@@ -266,7 +267,7 @@ export async function correctOrderStatus(request: Request, response: Response, n
             { $inc: { inventory: -item.quantity } },
           ).session(session).exec()
           if (inventoryUpdate.modifiedCount !== 1) {
-            throw new Error('Insufficient inventory to reactivate this cancelled order.')
+            throw new OrderCorrectionError(409, 'Insufficient inventory to reactivate this cancelled order.')
           }
         }
       }
@@ -288,20 +289,18 @@ export async function correctOrderStatus(request: Request, response: Response, n
         },
         { new: true, runValidators: true, session },
       ).exec()
-      if (!correctedOrder) correctionError = { status: 409, message: 'The order status changed before this correction could be applied.' }
+      if (!correctedOrder) {
+        throw new OrderCorrectionError(409, 'The order status changed before this correction could be applied.')
+      }
     })
-    if (correctionError) {
-      response.status(correctionError.status).json({ message: correctionError.message })
-      return
-    }
     if (!correctedOrder) {
       response.status(409).json({ message: 'The order status could not be corrected.' })
       return
     }
     response.json({ order: correctedOrder })
   } catch (error: unknown) {
-    if (error instanceof Error && error.message === 'Insufficient inventory to reactivate this cancelled order.') {
-      response.status(409).json({ message: error.message })
+    if (error instanceof OrderCorrectionError) {
+      response.status(error.statusCode).json({ message: error.message })
       return
     }
     next(error)
@@ -316,6 +315,10 @@ export async function updatePaymentStatus(request: Request, response: Response, 
     const { status } = request.body as { status?: string }
     if (!mongoose.isValidObjectId(orderId) || !['pending', 'authorized', 'paid', 'failed', 'refunded'].includes(String(status))) {
       response.status(400).json({ message: 'A valid order and payment status are required.' })
+      return
+    }
+    if (status === 'paid') {
+      response.status(409).json({ message: 'Paid status must come from a verified payment confirmation.' })
       return
     }
     const order = await Order.findById(orderId).select('fulfillmentStatus').exec()

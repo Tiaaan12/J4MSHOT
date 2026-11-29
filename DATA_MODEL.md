@@ -146,6 +146,9 @@ collections. MongoDB Compass will show them inside `carts`, `orders`, and
   only after conflict detection and backup.
 - `Review` is unique for customer, product, and order.
 - `OrderItem` snapshots name, image, and unit price for historical accuracy.
+- `Order.deliveredAt` records the server timestamp for delivery. Status history
+  records the previous status, actor, and reason when an administrator makes a
+  restricted correction.
 
 ## Cart and checkout behavior
 
@@ -157,12 +160,19 @@ Payment and fulfillment status are separate:
   `pending`. It may be marked paid after fulfillment reaches `delivered`.
 - Card and PayPal are not processed by the order API. Integrate a payment
   provider and verify its server-side confirmation before enabling online
-  checkout. Admin payment-status updates are manual and do not verify a
-  provider transaction.
+  checkout. Admin payment-status updates cannot mark a payment as paid without
+  a verified payment confirmation.
 - Fulfillment status is `pending`, `processing`, `shipped`, `delivered`,
   or `cancelled`.
+- Delivered and cancelled orders are read-only for ordinary status and payment
+  updates. A reasoned admin correction can restore a non-terminal status; a
+  cancelled order with a recorded refund cannot be reactivated.
 - Cancellation restores inventory. Only authorized or paid payments become
   refunded; pending COD payments remain pending until collected.
+- Dashboard revenue counts paid, non-cancelled payment records with a payment
+  timestamp, transaction reference, and amount matching the order total.
+  Fully refunded payments are excluded; partial refunds are not represented by
+  the current payment schema.
 
 ## Review behavior
 
