@@ -17,6 +17,7 @@ import {
 } from '../lib/api'
 import { Link } from '../components/Link'
 import { resolveProductImage } from '../lib/productImages'
+import AdminModal from '../components/AdminModal'
 
 type AdminUser = AdminCustomer
 type Tab = 'overview' | 'orders' | 'products' | 'customers'
@@ -198,7 +199,7 @@ function AdminPage() {
           <div className="mb-6 flex gap-2 overflow-x-auto md:hidden">{(['overview', 'orders', 'products', 'customers'] as Tab[]).map((item) => <button key={item} onClick={() => setTab(item)} className={`rounded-full px-4 py-2 text-sm capitalize ${tab === item ? 'bg-[#e85d4a] text-white' : 'bg-white'}`}>{item}</button>)}</div>
           {tab === 'overview' && <><h2 className="mb-5 font-serif text-3xl">Business overview</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Net paid revenue" value={`$${revenue.toFixed(2)}`} /><Metric label="Orders" value={String(orders.length)} /><Metric label="Pending" value={String(pending)} /><Metric label="Customers" value={String(users.length)} /></div><p className="mt-3 text-xs text-[#7a847c]">Revenue includes verified paid transactions, excludes cancelled orders, and omits recorded refunds.</p><section className="mt-6 rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Recent orders</h3><OrderTable orders={orders.slice(0, 5)} onStatusChange={changeOrderStatus} onView={setViewingOrder} onCorrect={requestOrderCorrection} /></section></>}
           {tab === 'orders' && <><h2 className="mb-5 font-serif text-3xl">Orders</h2><section className="rounded-2xl bg-white p-5"><OrderTable orders={orders} onStatusChange={changeOrderStatus} onView={setViewingOrder} onCorrect={requestOrderCorrection} /></section></>}
-          {tab === 'customers' && <><h2 className="mb-5 font-serif text-3xl">Customers</h2><section className="overflow-x-auto rounded-2xl bg-white p-5"><table className="w-full min-w-[760px] text-left text-sm"><thead><tr className="border-b"><th className="py-3">Name</th><th>Email</th><th>Phone</th><th>Total orders</th><th>Account status</th><th>Joined</th><th className="text-right">Actions</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-[#eee9df]"><td className="py-3"><strong>{user.name}</strong></td><td>{user.email}</td><td>{user.phone || <span className="text-[#9aa39d]">Not provided</span>}</td><td>{user.totalOrders}</td><td><span className={`rounded-full px-3 py-1 text-xs capitalize ${user.accountStatus === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>{user.accountStatus}</span></td><td>{new Date(user.createdAt).toLocaleDateString()}</td><td className="text-right"><button onClick={() => setViewingCustomer(user)} className="font-bold text-[#193b36] hover:text-[#2f6b55]">View profile</button></td></tr>)}</tbody></table>{users.length === 0 && <p className="py-8 text-center text-sm text-[#7a847c]">No customer accounts yet.</p>}</section></>}
+          {tab === 'customers' && <><h2 className="mb-5 font-serif text-3xl">Customers</h2><section className="admin-table-scroll overflow-x-auto overscroll-x-contain rounded-2xl bg-white p-5 md:p-6" role="region" aria-label="Customers table; scroll horizontally to see all columns" tabIndex={0}><table className="w-full min-w-[1120px] table-fixed text-left text-sm"><colgroup><col className="w-[170px]" /><col className="w-[240px]" /><col className="w-[155px]" /><col className="w-[135px]" /><col className="w-[155px]" /><col className="w-[140px]" /><col className="w-[125px]" /></colgroup><thead><tr className="border-b border-[#ded8cb] text-xs uppercase tracking-wide text-[#64736c]"><th className="px-4 py-4">Name</th><th className="px-4 py-4">Email</th><th className="px-4 py-4">Phone</th><th className="px-4 py-4 text-center">Total orders</th><th className="px-4 py-4">Account status</th><th className="px-4 py-4">Joined</th><th className="px-4 py-4 text-right">Actions</th></tr></thead><tbody>{users.map((user) => <tr key={user.id} className="border-b border-[#eee9df] transition-colors hover:bg-[#fbfaf6]"><td className="px-4 py-5 align-middle"><strong className="break-words">{user.name}</strong></td><td className="whitespace-nowrap px-4 py-5 align-middle">{user.email}</td><td className="whitespace-nowrap px-4 py-5 align-middle">{user.phone || <span className="text-[#9aa39d]">Not provided</span>}</td><td className="px-4 py-5 text-center align-middle tabular-nums">{user.totalOrders}</td><td className="px-4 py-5 align-middle"><span className={`inline-flex min-w-[96px] justify-center whitespace-nowrap rounded-full px-3 py-2 text-xs capitalize ${user.accountStatus === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>{user.accountStatus}</span></td><td className="whitespace-nowrap px-4 py-5 align-middle">{new Date(user.createdAt).toLocaleDateString()}</td><td className="px-4 py-5 text-right align-middle"><button onClick={() => setViewingCustomer(user)} className="whitespace-nowrap rounded-full px-3 py-2 font-bold text-[#193b36] transition hover:bg-[#eee9df] hover:text-[#2f6b55]">View profile</button></td></tr>)}</tbody></table>{users.length === 0 && <p className="py-8 text-center text-sm text-[#7a847c]">No customer accounts yet.</p>}</section></>}
           {tab === 'products' && (
             <>
               <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><h2 className="font-serif text-3xl">Products</h2><div className="flex items-center gap-3"><input value={productSearch} onChange={(event) => setProductSearch(event.target.value)} placeholder="Search name or category..." className="cursor-text rounded-full border border-[#d7d2c8] bg-white px-4 py-2.5 text-sm outline-none focus:border-[#e85d4a]" /><span className="text-sm text-[#7a847c]">{products.length} listings</span></div></div>
@@ -243,17 +244,13 @@ function AdminPage() {
         </div>
       </section>
       {editingProduct && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Edit product">
-          <form onSubmit={saveEditedProduct} className="max-h-[92vh] w-full max-w-xl overflow-auto rounded-[28px] bg-[#fbfaf6] p-6 shadow-2xl md:p-8">
-            <div className="flex items-start justify-between gap-4">
-              <div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#e85d4a]">Product editor</p><h2 className="mt-2 font-serif text-3xl">{editingProduct.name}</h2></div>
-              <button type="button" onClick={() => setEditingProduct(null)} className="cursor-pointer rounded-full p-2 text-[#64736c] transition hover:bg-[#eee9df]">×</button>
-            </div>
-            <div className="mt-6 flex items-center gap-5 rounded-2xl border border-[#e4ded2] bg-white p-4">
+        <AdminModal eyebrow="Product editor" title={editingProduct.name} width="lg" onClose={() => setEditingProduct(null)}>
+          <form onSubmit={saveEditedProduct} className="space-y-6">
+            <div className="flex flex-col gap-5 rounded-2xl border border-[#e4ded2] bg-white p-5 sm:flex-row sm:items-center">
               <img src={editingProduct.image || resolveProductImage(editingProduct.name)} alt="" className="size-24 rounded-2xl bg-[#f2eddf] object-contain p-2" />
               <div className="min-w-0 flex-1"><label className="block text-xs font-bold text-[#64736c]">Image URL<input name="image" defaultValue={editingProduct.image || ''} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-2.5 text-sm" /></label></div>
             </div>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <label className="text-xs font-bold text-[#64736c]">Product name<input name="name" required defaultValue={editingProduct.name} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c]">Category<input name="category" required defaultValue={editingProduct.category} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c]">Price<input name="price" required type="number" min="0" step="0.01" defaultValue={editingProduct.price} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
@@ -261,48 +258,43 @@ function AdminPage() {
               <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Description<textarea name="description" required rows={3} defaultValue={editingProduct.description} className="mt-2 w-full resize-none rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Badge<select name="badge" defaultValue={editingProduct.badge || ''} className="mt-2 w-full cursor-pointer rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm"><option value="">No badge</option><option value="Bestseller">Bestseller</option><option value="New">New</option><option value="Limited">Limited</option></select></label>
             </div>
-            <div className="mt-6 flex gap-3"><button type="button" onClick={() => setEditingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 cursor-pointer rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2f6b55]">Save & restock</button></div>
+            <div className="flex flex-col gap-3 border-t border-[#e4ded2] pt-5 sm:flex-row"><button type="button" onClick={() => setEditingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 cursor-pointer rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2f6b55]">Save & restock</button></div>
           </form>
-        </div>
+        </AdminModal>
       )}
       {deletingProduct && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Delete product">
-          <div className="w-full max-w-md rounded-[28px] bg-[#fbfaf6] p-7 text-center shadow-2xl">
+        <AdminModal eyebrow="Remove product" title={`Delete ${deletingProduct.name}?`} width="sm" onClose={() => setDeletingProduct(null)}>
+          <div className="text-center">
             <div className="mx-auto grid size-16 place-items-center rounded-full bg-red-50 text-2xl text-red-600">×</div>
-            <h2 className="mt-5 font-serif text-3xl">Delete {deletingProduct.name}?</h2>
             <p className="mt-3 text-sm leading-6 text-[#64736c]">This permanently removes the product listing from the store. This action cannot be undone.</p>
-            <div className="mt-6 flex gap-3"><button type="button" onClick={() => setDeletingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Keep product</button><button type="button" onClick={() => void deleteProduct(deletingProduct)} className="flex-1 cursor-pointer rounded-full bg-red-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-700">Delete permanently</button></div>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row"><button type="button" onClick={() => setDeletingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Keep product</button><button type="button" onClick={() => void deleteProduct(deletingProduct)} className="flex-1 cursor-pointer rounded-full bg-red-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-red-700">Delete permanently</button></div>
           </div>
-        </div>
+        </AdminModal>
       )}
       {viewingOrder && <OrderDetails order={viewingOrder} onClose={() => setViewingOrder(null)} />}
       {viewingCustomer && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Customer profile">
-          <div className="max-h-[92vh] w-full max-w-3xl overflow-auto rounded-[28px] bg-[#fbfaf6] p-6 shadow-2xl md:p-8">
-            <div className="flex items-start justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#e85d4a]">Customer profile</p><h2 className="mt-2 font-serif text-3xl">{viewingCustomer.name}</h2></div><button onClick={() => setViewingCustomer(null)} className="rounded-full p-2 text-[#64736c] hover:bg-[#eee9df]">×</button></div>
-            <div className="mt-5 grid gap-3 rounded-2xl bg-white p-5 text-sm sm:grid-cols-2">
+        <AdminModal eyebrow="Customer profile" title={viewingCustomer.name} width="lg" onClose={() => setViewingCustomer(null)}>
+            <div className="grid gap-x-8 gap-y-4 border-b border-[#e4ded2] pb-6 text-sm sm:grid-cols-2">
               <p><strong>Email:</strong> {viewingCustomer.email}</p><p><strong>Phone:</strong> {viewingCustomer.phone || 'Not provided'}</p>
               <p><strong>Account status:</strong> <span className="capitalize">{viewingCustomer.accountStatus}</span></p><p><strong>Joined:</strong> {formatTimestamp(viewingCustomer.createdAt)}</p>
               <div className="sm:col-span-2"><strong>Saved addresses:</strong>{viewingCustomer.addresses?.length ? viewingCustomer.addresses.map((address, index) => <p key={`${address.line1}-${index}`} className="mt-1 text-[#64736c]">{formatAddress(address)}</p>) : <p className="mt-1 text-[#64736c]">No saved addresses.</p>}</div>
             </div>
-            <h3 className="mt-6 font-serif text-xl">Order history ({viewingCustomer.totalOrders})</h3>
-            <div className="mt-3 divide-y divide-[#eee9df] rounded-2xl bg-white px-5">
+            <h3 className="mt-6 font-serif text-2xl">Order history ({viewingCustomer.totalOrders})</h3>
+            <div className="mt-4 divide-y divide-[#eee9df] rounded-2xl bg-white px-5">
               {orders.filter((order) => order.customerId?.id === viewingCustomer.id).map((order) => <button key={order._id} onClick={() => { setViewingCustomer(null); setViewingOrder(order) }} className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm"><span><strong>#{order.orderNumber}</strong><span className="ml-3 text-xs capitalize text-[#64736c]">{order.fulfillmentStatus}</span><span className="mt-1 block text-xs text-[#7a847c]">{formatTimestamp(order.createdAt)}</span></span><strong>${order.total.toFixed(2)}</strong></button>)}
               {viewingCustomer.totalOrders === 0 && <p className="py-5 text-sm text-[#7a847c]">No orders yet.</p>}
             </div>
-          </div>
-        </div>
+        </AdminModal>
       )}
       {correctingOrder && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Correct order status">
-          <form onSubmit={(event) => void correctOrderStatus(event)} className="w-full max-w-lg rounded-[28px] bg-[#fbfaf6] p-6 shadow-2xl md:p-8">
-            <div className="flex items-start justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#e85d4a]">Restricted correction</p><h2 className="mt-2 font-serif text-3xl">Correct #{correctingOrder.orderNumber}</h2></div><button type="button" onClick={() => setCorrectingOrder(null)} className="rounded-full p-2 text-[#64736c] hover:bg-[#eee9df]">×</button></div>
+        <AdminModal eyebrow="Restricted correction" title={`Correct #${correctingOrder.orderNumber}`} width="md" onClose={() => setCorrectingOrder(null)}>
+          <form onSubmit={(event) => void correctOrderStatus(event)} className="space-y-5">
             <p className="mt-4 text-sm text-[#64736c]">This correction is recorded in the order’s status history. Purchased items and payment records remain unchanged.</p>
-            <label className="mt-5 block text-xs font-bold text-[#64736c]">Correct status<select value={correctionStatus} onChange={(event) => setCorrectionStatus(event.target.value as typeof correctionStatus)} className="mt-2 w-full rounded-xl border border-[#d7d2c8] bg-white px-3 py-3 text-sm"><option value="pending">Pending</option><option value="processing">Processing</option><option value="shipped">Shipped</option></select></label>
-            <label className="mt-4 block text-xs font-bold text-[#64736c]">Reason (10–500 characters)<textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} required minLength={10} maxLength={500} rows={4} className="mt-2 w-full resize-y rounded-xl border border-[#d7d2c8] bg-white px-3 py-3 text-sm" /></label>
-            <div className="mt-6 flex gap-3"><button type="button" onClick={() => setCorrectingOrder(null)} className="flex-1 rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white">Record correction</button></div>
+            <label className="block text-sm font-bold text-[#64736c]">Correct status<select value={correctionStatus} onChange={(event) => setCorrectionStatus(event.target.value as typeof correctionStatus)} className="mt-2 w-full rounded-xl border border-[#d7d2c8] bg-white px-3 py-3 font-normal text-[#193b36]"><option value="pending">Pending</option><option value="processing">Processing</option><option value="shipped">Shipped</option></select></label>
+            <label className="block text-sm font-bold text-[#64736c]">Reason (10–500 characters)<textarea value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} required minLength={10} maxLength={500} rows={4} className="mt-2 w-full resize-y rounded-xl border border-[#d7d2c8] bg-white px-3 py-3 text-sm font-normal text-[#193b36]" /></label>
+            <div className="flex flex-col gap-3 border-t border-[#e4ded2] pt-5 sm:flex-row"><button type="button" onClick={() => setCorrectingOrder(null)} className="flex-1 rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white">Record correction</button></div>
           </form>
-        </div>
+        </AdminModal>
       )}
     </main>
   )
@@ -320,26 +312,27 @@ function OrderTable({ orders, onStatusChange, onView, onCorrect }: {
 }) {
   if (orders.length === 0) return <p className="py-8 text-center text-sm text-[#7a847c]">No orders yet.</p>
   return (
-    <div className="mt-4 overflow-x-auto">
-      <table className="w-full min-w-[1080px] text-left text-sm">
-        <thead><tr className="border-b"><th className="py-3">Order</th><th>Customer</th><th>Delivery location</th><th>Products ordered</th><th>Payment</th><th>Total</th><th>Fulfillment status</th><th>Order date</th><th>Delivered</th><th>Actions</th></tr></thead>
+    <div className="admin-table-scroll mt-5 overflow-x-auto overscroll-x-contain rounded-xl border border-[#e4ded2]" role="region" aria-label="Orders table; scroll horizontally to see all columns" tabIndex={0}>
+      <table className="w-full min-w-[1670px] table-fixed text-left text-sm">
+        <colgroup><col className="w-[145px]" /><col className="w-[215px]" /><col className="w-[195px]" /><col className="w-[250px]" /><col className="w-[145px]" /><col className="w-[105px]" /><col className="w-[180px]" /><col className="w-[145px]" /><col className="w-[145px]" /><col className="w-[145px]" /></colgroup>
+        <thead className="bg-[#f7f3eb] text-xs uppercase tracking-wide text-[#64736c]"><tr className="border-b border-[#ded8cb]"><th className="whitespace-nowrap px-4 py-4">Order</th><th className="px-4 py-4">Customer</th><th className="px-4 py-4">Delivery location</th><th className="px-4 py-4">Products ordered</th><th className="px-4 py-4">Payment</th><th className="px-4 py-4 text-right">Total</th><th className="px-4 py-4">Fulfillment status</th><th className="whitespace-nowrap px-4 py-4">Order date</th><th className="whitespace-nowrap px-4 py-4">Delivered</th><th className="px-4 py-4">Actions</th></tr></thead>
         <tbody>{orders.map((order) => (
-          <tr key={order._id} className="border-b border-[#eee9df]">
-            <td className="py-3 font-mono text-xs">#{order.orderNumber}</td>
-            <td><strong>{order.customerId?.name ?? 'Customer'}</strong><p className="text-xs text-[#7a847c]">{order.customerId?.email}</p><p className="text-xs text-[#7a847c]">{order.customerId?.phone || 'No phone'}</p></td>
-            <td className="max-w-[180px] text-xs text-[#64736c]">{order.shippingAddress ? formatAddress(order.shippingAddress) : (order.customerId?.addresses?.[0] ? formatAddress(order.customerId.addresses[0]) : 'No saved location')}</td>
-            <td><div className="max-w-[280px] space-y-2">{order.items.map((item, index) => (
-              <div key={`${item.productNameSnapshot}-${index}`} className="flex items-center gap-2">
-                <img src={resolveProductImage(item.productNameSnapshot, item.productImageSnapshot)} alt="" className="size-10 rounded-lg object-contain" />
-                <p className="text-xs"><strong>{item.quantity}x</strong> {item.productNameSnapshot}<br /><span className="text-[#7a847c]">${(item.quantity * item.unitPrice).toFixed(2)}</span></p>
+          <tr key={order._id} className="border-b border-[#eee9df] align-top transition-colors last:border-b-0 hover:bg-[#fbfaf6]">
+            <td className="whitespace-nowrap px-4 py-5 font-mono text-xs">#{order.orderNumber}</td>
+            <td className="px-4 py-5"><div className="space-y-1"><strong className="block leading-5">{order.customerId?.name ?? 'Customer'}</strong><p className="break-all text-xs leading-5 text-[#7a847c]">{order.customerId?.email}</p><p className="text-xs leading-5 text-[#7a847c]">{order.customerId?.phone || 'No phone'}</p></div></td>
+            <td className="break-words px-4 py-5 text-sm leading-6 text-[#64736c]">{order.shippingAddress ? formatAddress(order.shippingAddress) : (order.customerId?.addresses?.[0] ? formatAddress(order.customerId.addresses[0]) : 'No saved location')}</td>
+            <td className="px-4 py-5"><div className="space-y-3">{order.items.map((item, index) => (
+              <div key={`${item.productNameSnapshot}-${index}`} className="flex items-start gap-3">
+                <img src={resolveProductImage(item.productNameSnapshot, item.productImageSnapshot)} alt="" className="size-12 shrink-0 rounded-lg bg-[#f7f3eb] object-contain p-1" />
+                <p className="min-w-0 break-words text-sm leading-5"><strong>{item.quantity} ×</strong> {item.productNameSnapshot}<span className="mt-1 block text-xs text-[#7a847c]">${(item.quantity * item.unitPrice).toFixed(2)}</span></p>
               </div>
             ))}</div></td>
-            <td><span className={`rounded-full px-3 py-1 text-xs ${order.payment?.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{order.payment?.status || 'pending'}</span><p className="mt-1 text-xs capitalize text-[#7a847c]">{order.payment?.method?.replaceAll('_', ' ') || 'N/A'}</p></td>
-            <td>${order.total.toFixed(2)}</td>
-            <td>{['delivered', 'cancelled'].includes(order.fulfillmentStatus) ? <span className="rounded-full bg-gray-100 px-3 py-1 text-xs capitalize text-gray-700">{order.fulfillmentStatus} · read-only</span> : <select value={order.fulfillmentStatus} onChange={(event) => void onStatusChange(order._id, event.target.value as AdminOrder['fulfillmentStatus'])} className="rounded border border-[#d7d2c8] bg-white p-2 text-xs">{['pending', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => <option key={status} value={status}>{status}</option>)}</select>}</td>
-            <td>{formatTimestamp(order.createdAt)}</td>
-            <td>{formatTimestamp(order.deliveredAt)}</td>
-            <td><div className="flex flex-col items-start gap-2"><button onClick={() => onView(order)} className="font-bold text-[#193b36] hover:text-[#2f6b55]">View details</button>{['delivered', 'cancelled'].includes(order.fulfillmentStatus) && (order.fulfillmentStatus !== 'cancelled' || order.payment?.status !== 'refunded') && <button onClick={() => onCorrect(order)} className="font-bold text-[#e85d4a]">Correct status</button>}</div></td>
+            <td className="px-4 py-5"><span className={`inline-flex min-w-[86px] justify-center whitespace-nowrap rounded-full px-3 py-2 text-xs capitalize ${order.payment?.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-amber-100 text-amber-800'}`}>{order.payment?.status || 'pending'}</span><p className="mt-2 text-xs capitalize leading-5 text-[#7a847c]">{order.payment?.method?.replaceAll('_', ' ') || 'N/A'}</p></td>
+            <td className="whitespace-nowrap px-4 py-5 text-right font-semibold tabular-nums">${order.total.toFixed(2)}</td>
+            <td className="px-4 py-5">{['delivered', 'cancelled'].includes(order.fulfillmentStatus) ? <span className="inline-flex whitespace-nowrap rounded-full bg-gray-100 px-3 py-2 text-xs capitalize text-gray-700">{order.fulfillmentStatus} · read-only</span> : <select value={order.fulfillmentStatus} onChange={(event) => void onStatusChange(order._id, event.target.value as AdminOrder['fulfillmentStatus'])} className="min-w-[145px] rounded-lg border border-[#d7d2c8] bg-white px-3 py-2.5 text-sm capitalize">{['pending', 'processing', 'shipped', 'delivered', 'cancelled'].map((status) => <option key={status} value={status}>{status}</option>)}</select>}</td>
+            <td className="whitespace-nowrap px-4 py-5 text-sm leading-6">{formatTimestamp(order.createdAt)}</td>
+            <td className="whitespace-nowrap px-4 py-5 text-sm leading-6">{formatTimestamp(order.deliveredAt)}</td>
+            <td className="px-4 py-5"><div className="flex flex-col items-start gap-3"><button onClick={() => onView(order)} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-bold text-[#193b36] transition hover:bg-[#eee9df] hover:text-[#2f6b55]">View details</button>{['delivered', 'cancelled'].includes(order.fulfillmentStatus) && (order.fulfillmentStatus !== 'cancelled' || order.payment?.status !== 'refunded') && <button onClick={() => onCorrect(order)} className="whitespace-nowrap rounded-lg px-2 py-1.5 font-bold text-[#e85d4a] transition hover:bg-[#fbe9e5]">Correct status</button>}</div></td>
           </tr>
         ))}</tbody>
       </table>
@@ -349,19 +342,16 @@ function OrderTable({ orders, onStatusChange, onView, onCorrect }: {
 
 function OrderDetails({ order, onClose }: { order: AdminOrder; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-[#193b36]/65 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Order details">
-      <div className="max-h-[92vh] w-full max-w-4xl overflow-auto rounded-[28px] bg-[#fbfaf6] p-6 shadow-2xl md:p-8">
-        <div className="flex items-start justify-between gap-4"><div><p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#e85d4a]">Order details</p><h2 className="mt-2 font-serif text-3xl">#{order.orderNumber}</h2></div><button onClick={onClose} className="rounded-full p-2 text-[#64736c] hover:bg-[#eee9df]">×</button></div>
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <section className="rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Customer</h3><p className="mt-3 text-sm"><strong>{order.customerId?.name ?? 'Customer'}</strong></p><p className="text-sm text-[#64736c]">{order.customerId?.email ?? 'No email'}</p><p className="text-sm text-[#64736c]">{order.customerId?.phone || 'No phone'}</p>{order.customerId?.addresses?.length ? <div className="mt-3 border-t border-[#eee9df] pt-3 text-xs text-[#64736c]"><strong>Saved addresses</strong>{order.customerId.addresses.map((address, index) => <p key={`${address.line1}-${index}`} className="mt-1">{formatAddress(address)}</p>)}</div> : null}</section>
-          <section className="rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Transaction</h3><p className="mt-3 text-sm"><strong>Status:</strong> <span className="capitalize">{order.fulfillmentStatus}</span></p><p className="text-sm"><strong>Order date:</strong> {formatTimestamp(order.createdAt)}</p><p className="text-sm"><strong>Delivered:</strong> {formatTimestamp(order.deliveredAt)}</p></section>
-          <section className="rounded-2xl bg-white p-5 md:col-span-2"><h3 className="font-serif text-xl">Purchased items</h3><div className="mt-3 divide-y divide-[#eee9df]">{order.items.map((item, index) => <div key={`${item.productNameSnapshot}-${index}`} className="flex items-center justify-between gap-4 py-3"><div className="flex items-center gap-3"><img src={resolveProductImage(item.productNameSnapshot, item.productImageSnapshot)} alt="" className="size-12 rounded-lg object-contain" /><div><p className="text-sm font-bold">{item.productNameSnapshot}</p><p className="text-xs text-[#64736c]">Quantity {item.quantity} × ${item.unitPrice.toFixed(2)}</p></div></div><strong className="text-sm">${(item.quantity * item.unitPrice).toFixed(2)}</strong></div>)}</div><div className="mt-4 ml-auto max-w-xs space-y-1 text-right text-sm"><p>Subtotal: ${order.subtotal.toFixed(2)}</p><p>Shipping: ${order.shipping.toFixed(2)}</p><p className="border-t border-[#eee9df] pt-2 text-base font-bold">Total: ${order.total.toFixed(2)}</p></div></section>
-          <section className="rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Shipping address</h3><p className="mt-3 text-sm leading-6 text-[#64736c]">{order.shippingAddress ? formatAddress(order.shippingAddress) : 'No shipping address recorded.'}</p></section>
-          <section className="rounded-2xl bg-white p-5"><h3 className="font-serif text-xl">Payment record</h3>{order.payment ? <div className="mt-3 space-y-1 text-sm"><p><strong>Method:</strong> <span className="capitalize">{order.payment.method.replaceAll('_', ' ')}</span></p><p><strong>Status:</strong> <span className="capitalize">{order.payment.status}</span></p><p><strong>Amount:</strong> ${order.payment.amount.toFixed(2)}</p><p><strong>Transaction reference:</strong> {order.payment.transactionReference || 'Not recorded'}</p><p><strong>Paid at:</strong> {formatTimestamp(order.payment.paidAt)}</p><p><strong>Payment record date:</strong> {formatTimestamp(order.payment.createdAt)}</p></div> : <p className="mt-3 text-sm text-[#64736c]">No payment record.</p>}</section>
-          <section className="rounded-2xl bg-white p-5 md:col-span-2"><h3 className="font-serif text-xl">Status history</h3><div className="mt-3 space-y-3">{order.statusHistory.map((entry, index) => <div key={`${entry.changedAt}-${index}`} className="border-l-2 border-[#e85d4a] pl-3 text-sm"><p className="font-bold capitalize">{entry.previousStatus ? `${entry.previousStatus} → ` : ''}{entry.status}{entry.isCorrection ? ' · correction' : ''}</p><p className="text-xs text-[#64736c]">{formatTimestamp(entry.changedAt)}{entry.reason ? ` · ${entry.reason}` : ''}</p></div>)}</div></section>
-        </div>
+    <AdminModal eyebrow={`Order details · ${order.fulfillmentStatus}`} title={`#${order.orderNumber}`} width="wide" onClose={onClose}>
+      <div className="grid gap-5 md:grid-cols-2 md:gap-6">
+        <section className="rounded-2xl bg-white p-5 sm:p-6"><h3 className="font-serif text-xl">Customer</h3><p className="mt-4 text-sm"><strong>{order.customerId?.name ?? 'Customer'}</strong></p><p className="break-all text-sm text-[#64736c]">{order.customerId?.email ?? 'No email'}</p><p className="text-sm text-[#64736c]">{order.customerId?.phone || 'No phone'}</p>{order.customerId?.addresses?.length ? <div className="mt-4 border-t border-[#eee9df] pt-4 text-sm text-[#64736c]"><strong>Saved addresses</strong>{order.customerId.addresses.map((address, index) => <p key={`${address.line1}-${index}`} className="mt-2 leading-6">{formatAddress(address)}</p>)}</div> : null}</section>
+        <section className="rounded-2xl bg-white p-5 sm:p-6"><h3 className="font-serif text-xl">Transaction</h3><div className="mt-4 space-y-3 text-sm"><p><strong>Status:</strong> <span className="capitalize">{order.fulfillmentStatus}</span></p><p><strong>Order date:</strong> {formatTimestamp(order.createdAt)}</p><p><strong>Delivered:</strong> {formatTimestamp(order.deliveredAt)}</p></div></section>
+        <section className="rounded-2xl bg-white p-5 md:col-span-2 sm:p-6"><h3 className="font-serif text-xl">Purchased items</h3><div className="mt-4 divide-y divide-[#eee9df]">{order.items.map((item, index) => <div key={`${item.productNameSnapshot}-${index}`} className="flex items-center justify-between gap-4 py-4"><div className="flex min-w-0 items-center gap-4"><img src={resolveProductImage(item.productNameSnapshot, item.productImageSnapshot)} alt="" className="size-14 shrink-0 rounded-xl bg-[#f7f3eb] object-contain p-1" /><div className="min-w-0"><p className="break-words text-sm font-bold leading-5">{item.productNameSnapshot}</p><p className="mt-1 text-sm text-[#64736c]">Quantity {item.quantity} × ${item.unitPrice.toFixed(2)}</p></div></div><strong className="shrink-0 text-sm">${(item.quantity * item.unitPrice).toFixed(2)}</strong></div>)}</div><div className="ml-auto mt-5 max-w-xs space-y-2 border-t border-[#eee9df] pt-4 text-right text-sm"><p>Subtotal: ${order.subtotal.toFixed(2)}</p><p>Shipping: ${order.shipping.toFixed(2)}</p><p className="pt-1 text-lg font-bold">Total: ${order.total.toFixed(2)}</p></div></section>
+        <section className="rounded-2xl bg-white p-5 sm:p-6"><h3 className="font-serif text-xl">Shipping address</h3><p className="mt-4 text-sm leading-6 text-[#64736c]">{order.shippingAddress ? formatAddress(order.shippingAddress) : 'No shipping address recorded.'}</p></section>
+        <section className="rounded-2xl bg-white p-5 sm:p-6"><h3 className="font-serif text-xl">Payment record</h3>{order.payment ? <div className="mt-4 space-y-2 break-words text-sm"><p><strong>Method:</strong> <span className="capitalize">{order.payment.method.replaceAll('_', ' ')}</span></p><p><strong>Status:</strong> <span className="capitalize">{order.payment.status}</span></p><p><strong>Amount:</strong> ${order.payment.amount.toFixed(2)}</p><p><strong>Transaction reference:</strong> {order.payment.transactionReference || 'Not recorded'}</p><p><strong>Paid at:</strong> {formatTimestamp(order.payment.paidAt)}</p><p><strong>Payment record date:</strong> {formatTimestamp(order.payment.createdAt)}</p></div> : <p className="mt-4 text-sm text-[#64736c]">No payment record.</p>}</section>
+        <section className="rounded-2xl bg-white p-5 md:col-span-2 sm:p-6"><h3 className="font-serif text-xl">Status history</h3><div className="mt-4 space-y-4">{order.statusHistory.map((entry, index) => <div key={`${entry.changedAt}-${index}`} className="border-l-2 border-[#e85d4a] pl-4 text-sm"><p className="font-bold capitalize">{entry.previousStatus ? `${entry.previousStatus} → ` : ''}{entry.status}{entry.isCorrection ? ' · correction' : ''}</p><p className="mt-1 text-sm leading-6 text-[#64736c]">{formatTimestamp(entry.changedAt)}{entry.reason ? ` · ${entry.reason}` : ''}</p></div>)}</div></section>
       </div>
-    </div>
+    </AdminModal>
   )
 }
 
