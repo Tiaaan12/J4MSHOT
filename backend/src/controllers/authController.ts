@@ -6,6 +6,7 @@ import { Customer } from '../models/Customer.js'
 import { User } from '../models/User.js'
 import { sendPasswordResetEmail } from '../email.js'
 import { clearSessionCookie, issueCsrfToken, setSessionCookie } from '../sessionCookies.js'
+import { validatePassword } from '../utils/passwordValidation.js'
 
 const PASSWORD_RESET_TTL_MS = 20 * 60 * 1000
 const PASSWORD_RESET_RESPONSE = 'If an account exists for that email, a password reset link will be sent.'
@@ -14,10 +15,20 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 export async function signUp(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const { name, email, password } = request.body as Record<string, unknown>
-    if (typeof name !== 'string' || name.trim().length < 2 || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || typeof password !== 'string' || password.length < 10) {
-      response.status(400).json({ message: 'Enter a name, valid email, and password with at least 10 characters.' })
-      return}
-    const normalizedEmail = normalizeEmail(email)
+    if (
+      typeof name !== 'string' ||
+      name.trim().length < 2 ||
+      typeof email !== 'string' ||
+      !emailPattern.test(email) ||
+      typeof password !== 'string' ||
+      !validatePassword(password)
+    ) {
+      response.status(400).json({
+        message: 'Enter a valid name and email. Password must have at least 12 characters, including uppercase, lowercase, a number, and a special character.',
+      })
+      return
+    }
+        const normalizedEmail = normalizeEmail(email)
     const user = await createUser(name.trim(), normalizedEmail, password, 'user')
     if (user.role === 'user') {
       await Customer.create({ userId: user.id })
@@ -104,8 +115,10 @@ export async function resetPassword(request: Request, response: Response, next: 
       response.status(400).json({ message: 'This password reset link is invalid or expired.' })
       return
     }
-    if (password.length < 10) {
-      response.status(400).json({ message: 'Password must be at least 10 characters.' })
+    if (!validatePassword(password)) {
+      response.status(400).json({
+        message: 'Password must have at least 12 characters, including uppercase, lowercase, a number, and a special character.',
+      })
       return
     }
     if (password !== confirmPassword) {
