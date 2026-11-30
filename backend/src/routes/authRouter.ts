@@ -11,6 +11,9 @@ const signupLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skipSuccessfulRequests: true,
+  validate: {
+  forwardedHeader: false,
+  },
   message: { message: 'Too many account creation attempts. Try again later.' },
 })
 
@@ -20,6 +23,9 @@ const loginLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   skipSuccessfulRequests: true,
+  validate: {
+  forwardedHeader: false,
+  },
   message: { message: 'Too many authentication attempts. Try again later.' },
 })
 
@@ -28,6 +34,9 @@ const passwordResetRequestLimiter = rateLimit({
   limit: 5,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  validate: {
+  forwardedHeader: false,
+  },
   message: { message: 'Too many password reset requests. Try again later.' },
 })
 
@@ -36,6 +45,9 @@ const passwordResetLimiter = rateLimit({
   limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  validate: {
+  forwardedHeader: false,
+  },
   message: { message: 'Too many password reset attempts. Try again later.' },
 })
 
