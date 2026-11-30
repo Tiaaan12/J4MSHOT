@@ -41,14 +41,16 @@ function ResetPasswordPage() {
           <p className="font-mono text-xs uppercase tracking-[0.18em] text-[#e85d4a]">Jamshot</p>
         </div>
         <h1 className="mt-2 font-serif text-4xl">Set a new password</h1>
-        <p className="mt-2 text-sm text-[#52645e]">Choose a password with at least 10 characters.</p>
+        <p className="mt-2 text-sm text-[#52645e]">
+          Use at least 12 characters, including uppercase, lowercase, a number, and a special character.
+        </p>
         {token && !message && (
           <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
             <label className="block text-sm font-medium">
               New password
               <input
                 required
-                minLength={10}
+                minLength={12}
                 type="password"
                 autoComplete="new-password"
                 value={password}
@@ -60,7 +62,7 @@ function ResetPasswordPage() {
               Confirm new password
               <input
                 required
-                minLength={10}
+                minLength={12}
                 type="password"
                 autoComplete="new-password"
                 value={confirmPassword}

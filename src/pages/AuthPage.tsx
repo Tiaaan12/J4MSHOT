@@ -44,7 +44,12 @@ function AuthPage({ mode }: AuthPageProps) {
         <form className="mt-8 space-y-4" onSubmit={handleSubmit}>
           {isSignup && <label className="block text-sm font-medium">Name<input required minLength={2} value={name} onChange={(event) => setName(event.target.value)} className="mt-2 w-full rounded-lg border border-[#d7d2c8] px-3 py-3 outline-none focus:border-[#e85d4a]" /></label>}
           <label className="block text-sm font-medium">Email<input required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-lg border border-[#d7d2c8] px-3 py-3 outline-none focus:border-[#e85d4a]" /></label>
-          <label className="block text-sm font-medium">Password<input required minLength={10} type="password" value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-lg border border-[#d7d2c8] px-3 py-3 outline-none focus:border-[#e85d4a]" /></label>
+          <label className="block text-sm font-medium">Password<input required minLength={isSignup ? 12 : undefined} type="password" autoComplete={isSignup ? 'new-password' : 'current-password'} value={password} onChange={(event) => setPassword(event.target.value)} className="mt-2 w-full rounded-lg border border-[#d7d2c8] px-3 py-3 outline-none focus:border-[#e85d4a]" /></label>
+          {isSignup && (
+            <p className="text-xs text-[#52645e]">
+              At least 12 characters, including uppercase, lowercase, a number, and a special character.
+            </p>
+          )}
           {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
           <button disabled={loading} className="w-full rounded-lg bg-[#e85d4a] px-4 py-3 font-bold text-white transition hover:bg-[#193b36] disabled:opacity-60">{loading ? 'Please wait...' : isSignup ? 'Create account' : 'Log in'}</button>
         </form>
