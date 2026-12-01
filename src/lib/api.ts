@@ -164,10 +164,13 @@ export type AdminProduct = {
   category: string
   inventory: number
   isActive: boolean
-  badge?: string
+  badge?: ProductBadge
   image?: string
   color?: string
+  createdAt?: string
 }
+
+export type ProductBadge = 'Bestseller' | 'New' | 'Limited'
 
 export async function createOrder(input: {
   items: unknown[]
@@ -235,11 +238,11 @@ export async function getPublicProducts(): Promise<{ products: AdminProduct[] }>
   return request('/api/products')
 }
 
-export async function createAdminProduct(product: Omit<AdminProduct, '_id' | 'isActive'> & { isActive?: boolean; color?: string; image?: string }): Promise<{ product: AdminProduct }> {
+export async function createAdminProduct(product: Omit<AdminProduct, '_id' | 'isActive' | 'badge' | 'createdAt'> & { isActive?: boolean; color?: string; image?: string }): Promise<{ product: AdminProduct }> {
   return request('/api/admin/products', { method: 'POST', body: JSON.stringify(product) })
 }
 
-export async function updateAdminProduct(id: string, changes: Partial<AdminProduct>): Promise<{ product: AdminProduct }> {
+export async function updateAdminProduct(id: string, changes: Partial<Omit<AdminProduct, 'badge' | 'createdAt'>>): Promise<{ product: AdminProduct }> {
   return request(`/api/admin/products/${id}`, { method: 'PATCH', body: JSON.stringify(changes) })
 }
 

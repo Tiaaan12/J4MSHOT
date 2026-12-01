@@ -156,7 +156,6 @@ function AdminPage() {
       price: Number(form.get('price')),
       inventory: Number(form.get('inventory')),
       category: String(form.get('category')),
-      badge: String(form.get('badge') || ''),
       image: String(form.get('image') || editingProduct.image || ''),
     })
     setProducts((items) => items.map((item) => item._id === editedProductId ? result.product : item))
@@ -172,7 +171,6 @@ function AdminPage() {
       price: Number(form.get('price')),
       category: String(form.get('category')),
       inventory: Number(form.get('inventory')),
-      badge: String(form.get('badge') || ''),
       image: addImage,
     }
     try {
@@ -209,12 +207,7 @@ function AdminPage() {
                 <input name="price" required type="number" min="0" step="0.01" placeholder="Price" className="rounded border p-3" />
                 <input name="inventory" required type="number" min="0" placeholder="Inventory" className="rounded border p-3" />
                 <input name="category" required placeholder="Category" className="rounded border p-3" />
-                <select name="badge" defaultValue="" className="cursor-pointer rounded border p-3">
-                  <option value="">No badge</option>
-                  <option value="Bestseller">Bestseller</option>
-                  <option value="New">New</option>
-                  <option value="Limited">Limited</option>
-                </select>
+                <p className="text-xs leading-5 text-[#7a847c] lg:col-span-6">Badges update automatically: new products are New for 30 days, then lowest-stock products are Bestsellers, and products with 5 or fewer units are Limited.</p>
                 <label className="cursor-pointer rounded border border-dashed border-[#d7d2c8] p-3 text-xs text-[#64736c] lg:col-span-3">Choose product image<input type="file" accept="image/*" className="mt-2 block w-full cursor-pointer text-xs" onChange={(event) => {
                   const file = event.target.files?.[0]
                   if (!file) return
@@ -227,12 +220,13 @@ function AdminPage() {
                 <button className="rounded-lg bg-[#e85d4a] px-5 py-3 font-bold text-white lg:col-span-6">Add product</button>
               </form>
               <section className="overflow-x-auto rounded-2xl bg-white p-5">
-                <table className="w-full min-w-[650px] text-left text-sm">
-                  <thead><tr className="border-b"><th className="py-3">Product</th><th>Price</th><th>Inventory</th><th>Status</th><th className="text-right">Actions</th></tr></thead>
+                <table className="w-full min-w-[720px] text-left text-sm">
+                  <thead><tr className="border-b"><th className="py-3">Product</th><th>Price</th><th>Inventory</th><th>Badge</th><th>Status</th><th className="text-right">Actions</th></tr></thead>
                   <tbody>{products.filter((product) => `${product.name} ${product.category}`.toLowerCase().includes(productSearch.toLowerCase())).map((product) => (
                     <tr key={product._id} className="border-b border-[#eee9df]">
                       <td className="py-3"><strong>{product.name}</strong><p className="text-xs text-[#7a847c]">{product.category}</p></td>
                       <td>${product.price.toFixed(2)}</td><td>{product.inventory}</td>
+                      <td>{product.badge ? <span className="rounded-full bg-[#f7f3eb] px-3 py-1 text-xs">{product.badge}</span> : <span className="text-[#9aa39d]">—</span>}</td>
                       <td><span className={`rounded-full px-3 py-1 text-xs ${product.isActive ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{product.isActive ? 'Active' : 'Hidden'}</span></td>
                       <td><div className="flex justify-end gap-3"><button onClick={() => void editProduct(product)} className="cursor-pointer font-bold text-[#193b36] transition hover:text-[#2f6b55]">Edit</button>{product.inventory === 0 && <button onClick={() => void editProduct(product)} className="cursor-pointer font-bold text-green-700">Restock</button>}<button onClick={() => void toggleProduct(product)} className="cursor-pointer font-bold text-[#e85d4a]">{product.isActive ? 'Hide' : 'Activate'}</button><button onClick={() => setDeletingProduct(product)} className="cursor-pointer font-bold text-red-700">Delete</button></div></td>
                     </tr>
@@ -256,7 +250,7 @@ function AdminPage() {
               <label className="text-xs font-bold text-[#64736c]">Price<input name="price" required type="number" min="0" step="0.01" defaultValue={editingProduct.price} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c]">Inventory / restock<input name="inventory" required type="number" min="0" step="1" defaultValue={editingProduct.inventory} className="mt-2 w-full rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
               <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Description<textarea name="description" required rows={3} defaultValue={editingProduct.description} className="mt-2 w-full resize-none rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm" /></label>
-              <label className="text-xs font-bold text-[#64736c] sm:col-span-2">Badge<select name="badge" defaultValue={editingProduct.badge || ''} className="mt-2 w-full cursor-pointer rounded-xl border border-[#d7d2c8] px-3 py-3 text-sm"><option value="">No badge</option><option value="Bestseller">Bestseller</option><option value="New">New</option><option value="Limited">Limited</option></select></label>
+              <p className="text-xs leading-5 text-[#7a847c] sm:col-span-2">Badge is assigned automatically from the product’s age and current inventory.</p>
             </div>
             <div className="flex flex-col gap-3 border-t border-[#e4ded2] pt-5 sm:flex-row"><button type="button" onClick={() => setEditingProduct(null)} className="flex-1 cursor-pointer rounded-full border border-[#d7d2c8] px-5 py-3 text-sm font-bold">Cancel</button><button type="submit" className="flex-1 cursor-pointer rounded-full bg-[#193b36] px-5 py-3 text-sm font-bold text-white transition hover:bg-[#2f6b55]">Save & restock</button></div>
           </form>

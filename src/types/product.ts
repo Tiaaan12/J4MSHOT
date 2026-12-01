@@ -8,4 +8,5 @@ export type Product = {
   image: string
   badge?: string
   inventory?: number
+  createdAt?: string
 }

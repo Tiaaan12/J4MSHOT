@@ -13,6 +13,28 @@ import ShopSection from '../components/ShopSection'
 import StorySection from '../components/StorySection'
 import ProductDetails from '../components/ProductDetails'
 
+function applySearchBadges(matchingProducts: Product[]): Product[] {
+  const inventoryProducts = matchingProducts.filter(
+    (product): product is Product & { inventory: number } => typeof product.inventory === 'number',
+  )
+  const lowestStock = inventoryProducts.length > 0
+    ? Math.min(...inventoryProducts.map((product) => product.inventory))
+    : Number.POSITIVE_INFINITY
+  const newProductCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+
+  return matchingProducts.map((product) => {
+    if (!product.createdAt) return product
+    const createdAt = Date.parse(product.createdAt)
+    if (!Number.isFinite(createdAt)) return product
+
+    let badge: Product['badge']
+    if (createdAt >= newProductCutoff) badge = 'New'
+    else if (typeof product.inventory === 'number' && product.inventory === lowestStock) badge = 'Bestseller'
+    else if (typeof product.inventory === 'number' && product.inventory <= 5) badge = 'Limited'
+    return { ...product, badge }
+  })
+}
+
 function HomePage() {
   const [activeCategory, setActiveCategory] = useState('All jams')
   const [searchOpen, setSearchOpen] = useState(false)
@@ -43,6 +65,7 @@ function HomePage() {
             image: localProduct?.image || product.image || '',
             badge: product.badge,
             inventory: product.inventory,
+            createdAt: product.createdAt,
           }
         })
         setDatabaseProducts(availableDatabaseProducts)
@@ -74,6 +97,7 @@ function HomePage() {
             image: localProduct?.image || product.image || '',
             badge: product.badge,
             inventory: product.inventory,
+            createdAt: product.createdAt,
           }
         }))
       } catch {
@@ -87,7 +111,7 @@ function HomePage() {
   const visibleProducts = useMemo(
     () => {
       const availableProducts = databaseProducts.length > 0 ? databaseProducts : products
-      return availableProducts.filter((product) => {
+      const matchingProducts = availableProducts.filter((product) => {
         const matchesCategory =
           activeCategory === 'All jams' || product.category === activeCategory
         const matchesQuery = product.name
@@ -97,6 +121,7 @@ function HomePage() {
 
         return matchesCategory && matchesQuery
       })
+      return applySearchBadges(matchingProducts)
     },
     [activeCategory, query, databaseProducts],
   )
@@ -184,6 +209,7 @@ function HomePage() {
           image: localProduct?.image || product.image || '',
           badge: product.badge,
           inventory: product.inventory,
+          createdAt: product.createdAt,
         }
       }))
     } catch (error) {

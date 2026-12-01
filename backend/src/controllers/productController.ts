@@ -3,19 +3,27 @@ import mongoose from 'mongoose'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
 
-function normalizeBadge(value: unknown): 'Bestseller' | 'New' | 'Limited' | undefined {
-  if (typeof value !== 'string') return undefined
-  const normalized = value.trim().toLowerCase()
-  if (normalized === 'bestseller') return 'Bestseller'
-  if (normalized === 'new') return 'New'
-  if (normalized === 'limited') return 'Limited'
-  return undefined
+function applyDynamicBadges<T extends { inventory: number; isActive: boolean; createdAt: Date | string }>(products: T[]): Array<T & { badge?: 'Bestseller' | 'New' | 'Limited' }> {
+  const activeProducts = products.filter((product) => product.isActive)
+  const lowestStock = activeProducts.length > 0
+    ? Math.min(...activeProducts.map((product) => product.inventory))
+    : Number.POSITIVE_INFINITY
+  const newProductCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+
+  return products.map((product) => {
+    const createdAt = new Date(product.createdAt).getTime()
+    let badge: 'Bestseller' | 'New' | 'Limited' | undefined
+    if (product.isActive && createdAt >= newProductCutoff) badge = 'New'
+    else if (product.isActive && product.inventory === lowestStock) badge = 'Bestseller'
+    else if (product.isActive && product.inventory <= 5) badge = 'Limited'
+    return { ...product, badge }
+  })
 }
 
 export async function listActiveProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const products = await Product.find({ isActive: true }).populate('categoryId', 'categoryName').sort({ createdAt: 1 }).lean().exec()
-    response.json({ products: products.map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? 'Curious' })) })
+    response.json({ products: applyDynamicBadges(products).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? 'Curious' })) })
   } catch (error: unknown) {
     next(error)
   }
@@ -24,7 +32,7 @@ export async function listActiveProducts(_request: Request, response: Response, 
 export async function listAdminProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const products = await Product.find().populate('categoryId', 'categoryName').sort({ createdAt: -1 }).lean().exec()
-    response.json({ products: products.map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? '' })) })
+    response.json({ products: applyDynamicBadges(products).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? '' })) })
   } catch (error: unknown) {
     next(error)
   }
@@ -33,7 +41,7 @@ export async function listAdminProducts(_request: Request, response: Response, n
 export async function createProduct(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
-    const { name, description, price, categoryId, category, image, color, badge, inventory } = request.body as Record<string, unknown>
+    const { name, description, price, categoryId, category, image, color, inventory } = request.body as Record<string, unknown>
     if (typeof name !== 'string' || typeof description !== 'string' || typeof price !== 'number') {
       response.status(400).json({ message: 'Name, description, and price are required.' })
       return
@@ -61,10 +69,8 @@ export async function createProduct(request: Request, response: Response, next: 
       inventory: typeof inventory === 'number' ? inventory : 0,
       createdBy: user.id,
     }
-    const normalizedBadge = normalizeBadge(badge)
-    if (normalizedBadge) productData.badge = normalizedBadge
     const product = await Product.create(productData)
-    response.status(201).json({ product })
+    response.status(201).json({ product: { ...product.toObject(), badge: 'New' } })
   } catch (error: unknown) {
     next(error) }}
 
@@ -77,13 +83,8 @@ export async function updateProduct(request: Request, response: Response, next: 
     }
     const body = request.body as Record<string, unknown>
     const changes: Record<string, unknown> = {}
-    for (const field of ['name', 'description', 'price', 'categoryId', 'image', 'color', 'badge', 'inventory', 'isActive']) {
+    for (const field of ['name', 'description', 'price', 'categoryId', 'image', 'color', 'inventory', 'isActive']) {
       if (Object.prototype.hasOwnProperty.call(body, field)) changes[field] = body[field]
-    }
-    if (Object.prototype.hasOwnProperty.call(changes, 'badge')) {
-      const normalizedBadge = normalizeBadge(changes.badge)
-      if (normalizedBadge) changes.badge = normalizedBadge
-      else delete changes.badge
     }
     if (typeof body.category === 'string' && body.category.trim()) {
       const categoryName = body.category.trim()
@@ -106,7 +107,9 @@ export async function updateProduct(request: Request, response: Response, next: 
     if (!product) {
       response.status(404).json({ message: 'Product not found.' })
       return }
-    response.json({ product })
+    const activeProducts = await Product.find({ isActive: true }).lean().exec()
+    const badge = applyDynamicBadges(activeProducts).find((item) => String(item._id) === productId)?.badge
+    response.json({ product: { ...product.toObject(), badge } })
   } catch (error: unknown) {
     next(error)  }}
 
