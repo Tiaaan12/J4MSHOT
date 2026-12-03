@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import JAMSHOT from '../assets/JAMSHOT.png'
 import { Link } from '../components/Link'
 import Icon from '../components/Icon'
+import AddressManagement from '../components/AddressManagement'
 import { resolveProductImage } from '../lib/productImages'
 import { getMyOrders, getSavedUser, createReview, cancelCustomerOrder, payCashOnDelivery, getMyProfile, updateMyProfile, logOut, type CustomerOrder } from '../lib/api'
 
@@ -21,6 +22,7 @@ function AccountPage() {
   const [profilePhone, setProfilePhone] = useState('')
   const [profileName, setProfileName] = useState(currentUser?.name ?? '')
   const [profileOpen, setProfileOpen] = useState(false)
+  const [addressesOpen, setAddressesOpen] = useState(false)
   const [profileMessage, setProfileMessage] = useState('')
 
   useEffect(() => {
@@ -182,6 +184,7 @@ function AccountPage() {
               {profilePhone && <p className="mt-2 text-sm text-[#cbd5cf]">{profilePhone}</p>}
               <p className="mt-5 inline-block rounded-full border border-white/15 px-3 py-1.5 text-[10px] uppercase tracking-wider">{currentUser.role} member</p>
               <button type="button" onClick={() => setProfileOpen(true)} className="mt-5 w-full cursor-pointer rounded-full border border-white/20 px-4 py-3 text-xs font-bold transition hover:bg-white hover:text-[#193b36]">Edit profile</button>
+              <button type="button" onClick={() => setAddressesOpen(true)} className="mt-3 w-full cursor-pointer rounded-full border border-white/20 px-4 py-3 text-xs font-bold transition hover:bg-white hover:text-[#193b36]">Manage addresses</button>
             </div>
             <Link href="/#shop" className="flex items-center justify-between border-t border-white/10 px-6 py-5 text-sm font-bold no-underline transition hover:bg-white/5">
               Explore new jams <Icon name="arrow" className="size-5" />
@@ -297,6 +300,7 @@ function AccountPage() {
           </div>
         </div>
       )}
+      {addressesOpen && <AddressManagement onClose={() => setAddressesOpen(false)} profilePhone={profilePhone} />}
     </main>
   )
 }

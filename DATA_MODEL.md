@@ -58,6 +58,7 @@ erDiagram
     string name
     string email UK
     string phone
+    object[] addresses "phone, address fields, isDefault"
   }
   ADMIN {
     ObjectId _id PK
@@ -146,6 +147,10 @@ collections. MongoDB Compass will show them inside `carts`, `orders`, and
   only after conflict detection and backup.
 - `Review` is unique for customer, product, and order.
 - `OrderItem` snapshots name, image, and unit price for historical accuracy.
+- Saved addresses are embedded in `customers.addresses`; each includes its own
+  phone number and one default-address flag. Orders copy the selected saved
+  address into `orders.shippingAddress`, including its phone number, so later
+  address changes cannot alter historical orders.
 - `Order.deliveredAt` records the server timestamp for delivery. Status history
   records the previous status, actor, and reason when an administrator makes a
   restricted correction.
@@ -217,6 +222,7 @@ edits remain approved and continue to contribute to product rating averages.
 
 - Card/PayPal remains a stub; no real provider SDK, webhook, or signed response
   verification is implemented.
-- Address CRUD UI is incomplete.
+- Existing customer addresses and order snapshots remain readable when their
+  address phone field is absent; new saved addresses and orders require it.
 - Product variant records are not currently implemented.
 - No destructive Atlas migration is executed by this documentation.

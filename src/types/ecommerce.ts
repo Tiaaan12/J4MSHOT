@@ -12,12 +12,23 @@ export type Customer = {
 }
 
 export type Address = {
+  phone?: string
   line1: string
   line2?: string
   city: string
   state: string
   postalCode: string
   country: string
+}
+
+export type SavedAddress = Address & {
+  id: string
+  phone: string
+  isDefault: boolean
+}
+
+export type AddressInput = Required<Pick<Address, 'phone' | 'line1' | 'city' | 'state' | 'postalCode' | 'country'>> & {
+  line2?: string
 }
 
 export type CartItem = {

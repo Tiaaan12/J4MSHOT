@@ -6,6 +6,7 @@ const customerSchema = new mongoose.Schema(
     phone: { type: String, trim: true },
     addresses: [{
       addressId: { type: mongoose.Schema.Types.ObjectId, default: () => new mongoose.Types.ObjectId() },
+      phone: { type: String, trim: true },
       line1: { type: String, required: true },
       line2: { type: String },
       city: { type: String, required: true },

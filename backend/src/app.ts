@@ -3,6 +3,7 @@ import express from 'express'
 import helmet from 'helmet'
 import mongoose from 'mongoose'
 import { adminRouter } from './routes/adminRouter.js'
+import { addressRouter } from './routes/addressRouter.js'
 import { authRouter } from './routes/authRouter.js'
 import { cartRouter } from './routes/cartRouter.js'
 import { categoryRouter } from './routes/categoryRouter.js'
@@ -22,6 +23,7 @@ export function createApp(clientOrigin: string) {
 
   app.use('/api', healthRouter)
   app.use('/api', authRouter)
+  app.use('/api', addressRouter)
   app.use('/api', productRouter)
   app.use('/api', reviewRouter)
   app.use('/api', categoryRouter)

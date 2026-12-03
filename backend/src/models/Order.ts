@@ -13,6 +13,7 @@ const orderItemSchema = new mongoose.Schema(
 
 const addressSchema = new mongoose.Schema(
   {
+    phone: { type: String, trim: true },
     line1: { type: String, required: true },
     line2: { type: String },
     city: { type: String, required: true },

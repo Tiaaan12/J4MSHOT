@@ -128,13 +128,13 @@ export async function cancelOwnOrder(request: Request, response: Response, next:
 export async function createOrder(request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
     const user = response.locals.user as { id: string }
-    const { items, paymentMethod, shippingAddress } = request.body as Record<string, unknown>
+    const { items, paymentMethod, shippingAddressId } = request.body as Record<string, unknown>
     if (!Array.isArray(items) || items.length === 0) {
       response.status(400).json({ message: 'A valid cart is required.' })
       return
     }
-    if (!shippingAddress || typeof shippingAddress !== 'object') {
-      response.status(400).json({ message: 'A shipping address is required.' })
+    if (typeof shippingAddressId !== 'string' || !mongoose.isValidObjectId(shippingAddressId)) {
+      response.status(400).json({ message: 'Choose a saved shipping address.' })
       return
     }
     if (typeof paymentMethod !== 'string' || !['card', 'paypal', 'cash_on_delivery'].includes(paymentMethod)) {
@@ -145,14 +145,27 @@ export async function createOrder(request: Request, response: Response, next: Ne
       response.status(400).json({ message: 'Online payments are not available. Choose cash on delivery.' })
       return
     }
-    const address = shippingAddress as Record<string, unknown>
-    if (!['line1', 'city', 'state', 'postalCode', 'country'].every((field) => typeof address[field] === 'string' && String(address[field]).trim().length > 0)) {
-      response.status(400).json({ message: 'A complete shipping address is required.' })
-      return
-    }
     const customer = await Customer.findOne({ userId: user.id }).exec()
     if (!customer) {
       response.status(400).json({ message: 'Customer profile is missing. Sign up again or contact support.' })
+      return
+    }
+    const selectedAddress = customer.addresses.id(shippingAddressId)
+    if (!selectedAddress) {
+      response.status(404).json({ message: 'Saved shipping address not found.' })
+      return
+    }
+    const address = {
+      phone: selectedAddress.phone?.trim() ?? '',
+      line1: selectedAddress.line1.trim(),
+      line2: selectedAddress.line2?.trim() ?? '',
+      city: selectedAddress.city.trim(),
+      state: selectedAddress.state.trim(),
+      postalCode: selectedAddress.postalCode.trim(),
+      country: selectedAddress.country.trim(),
+    }
+    if (!address.phone || !address.line1 || !address.city || !address.state || !address.postalCode || !address.country) {
+      response.status(400).json({ message: 'Update this saved address with a phone number and complete delivery details.' })
       return
     }
 

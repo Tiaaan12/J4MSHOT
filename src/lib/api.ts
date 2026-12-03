@@ -1,3 +1,5 @@
+import type { Address, AddressInput, SavedAddress } from '../types/ecommerce'
+
 export type User = {
   id: string
   name: string
@@ -110,7 +112,7 @@ export type AdminCustomer = User & {
   createdAt: string
   totalOrders: number
   phone?: string
-  addresses?: Array<{ line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }>
+  addresses?: Array<{ phone?: string; line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }>
 }
 
 export async function getAdminUsers(): Promise<{ users: AdminCustomer[] }> {
@@ -120,9 +122,9 @@ export async function getAdminUsers(): Promise<{ users: AdminCustomer[] }> {
 export type AdminOrder = {
   _id: string
   orderNumber: string
-  customerId: { id: string; name: string; email: string; phone?: string; addresses?: Array<{ line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }> } | null
+  customerId: { id: string; name: string; email: string; phone?: string; addresses?: Array<{ phone?: string; line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }> } | null
   payment?: { method: string; status: string; amount: number; transactionReference?: string; paidAt?: string; createdAt?: string } | null
-  shippingAddress?: { line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }
+  shippingAddress?: { phone?: string; line1: string; line2?: string; city: string; state: string; postalCode: string; country: string }
   items: Array<{ productNameSnapshot: string; productImageSnapshot?: string; unitPrice: number; quantity: number }>
   subtotal: number
   shipping: number
@@ -145,7 +147,7 @@ export type CustomerProfile = {
   name: string
   email: string
   phone?: string
-  addresses?: Array<{ line1: string; city: string; state: string; postalCode: string; country: string }>
+  addresses?: Address[]
 }
 
 export async function getMyProfile(): Promise<{ user: (User & CustomerProfile) | null }> {
@@ -154,6 +156,26 @@ export async function getMyProfile(): Promise<{ user: (User & CustomerProfile) |
 
 export async function updateMyProfile(changes: { name?: string; phone?: string }): Promise<{ customer: CustomerProfile }> {
   return request('/api/auth/me/profile', { method: 'PATCH', body: JSON.stringify(changes) })
+}
+
+export async function getMyAddresses(): Promise<{ addresses: SavedAddress[] }> {
+  return request('/api/addresses')
+}
+
+export async function addMyAddress(address: AddressInput): Promise<{ address: SavedAddress }> {
+  return request('/api/addresses', { method: 'POST', body: JSON.stringify(address) })
+}
+
+export async function updateMyAddress(id: string, address: AddressInput): Promise<{ address: SavedAddress }> {
+  return request(`/api/addresses/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(address) })
+}
+
+export async function deleteMyAddress(id: string): Promise<{ deleted: boolean }> {
+  return request(`/api/addresses/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+export async function setMyDefaultAddress(id: string): Promise<{ address: SavedAddress }> {
+  return request(`/api/addresses/${encodeURIComponent(id)}/default`, { method: 'PATCH' })
 }
 
 export type AdminProduct = {
@@ -175,7 +197,7 @@ export type ProductBadge = 'Bestseller' | 'New' | 'Limited'
 export async function createOrder(input: {
   items: unknown[]
   paymentMethod: string
-  shippingAddress: object
+  shippingAddressId: string
 }): Promise<{ order: unknown }> {
   return request('/api/orders', { method: 'POST', body: JSON.stringify(input) })
 }
@@ -192,7 +214,7 @@ export type CustomerOrder = {
   total: number
   fulfillmentStatus: AdminOrder['fulfillmentStatus']
   payment?: { status: string; method: string } | null
-  shippingAddress: { line1: string; city: string; state: string; postalCode: string; country: string }
+  shippingAddress: { phone?: string; line1: string; city: string; state: string; postalCode: string; country: string }
   createdAt: string
 }
 
