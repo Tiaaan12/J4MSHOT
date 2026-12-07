@@ -11,7 +11,7 @@ function ProductCard({ product, onAddToCart, onOpen }: ProductCardProps) {
   return (
     <article>
       <div className="group relative grid h-[220px] place-items-center overflow-hidden transition-shadow duration-500 hover:shadow-[0_18px_50px_rgba(25,59,54,0.16)] md:h-[300px]" style={{ backgroundColor: product.color }}>
-        {product.badge && <span className="absolute left-[14px] top-[14px] z-[2] bg-[#f7f3eb] px-[9px] py-1 font-mono text-[9px] uppercase">{product.badge}</span>}
+        {product.badge && <span className="absolute left-2 top-2 z-[2] whitespace-nowrap rounded-full bg-[#f7f3eb] px-2 py-1 font-mono text-[9px] uppercase tracking-wide sm:left-3 sm:top-3 sm:px-2.5 md:left-[14px] md:top-[14px]">{product.badge}</span>}
         <button onClick={() => onOpen(product)} className="absolute inset-0 z-[1] cursor-pointer border-0 bg-transparent p-0" aria-label={`View ${product.name}`} />
         <img className="pointer-events-none size-full object-cover mix-blend-multiply opacity-40 transition-transform duration-700 group-hover:scale-105" src={product.image} alt="" />
         <div className="pointer-events-none absolute bottom-[23px] z-[1] h-[150px] w-[125px] rotate-[5deg] rounded-[13px_13px_19px_19px] bg-[rgba(253,237,196,0.96)] shadow-[8px_11px_0_rgba(25,59,54,0.17)] transition-all duration-500 group-hover:-translate-y-3 group-hover:rotate-0 group-hover:scale-105">

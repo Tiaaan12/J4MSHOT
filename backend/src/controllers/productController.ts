@@ -2,28 +2,109 @@ import type { Request, Response, NextFunction } from 'express'
 import mongoose from 'mongoose'
 import { Product } from '../models/Product.js'
 import { Category } from '../models/Category.js'
+import { Order, Payment } from '../models/Order.js'
 
-function applyDynamicBadges<T extends { inventory: number; isActive: boolean; createdAt: Date | string }>(products: T[]): Array<T & { badge?: 'Bestseller' | 'New' | 'Limited' }> {
-  const activeProducts = products.filter((product) => product.isActive)
-  const lowestStock = activeProducts.length > 0
-    ? Math.min(...activeProducts.map((product) => product.inventory))
-    : Number.POSITIVE_INFINITY
-  const newProductCutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
+type ProductBadge = 'Bestseller' | 'New' | 'Limited'
+type BadgeProduct = {
+  _id: unknown
+  badge?: ProductBadge | null
+  inventory?: number
+  isActive: boolean
+  createdAt?: Date | string
+}
+
+async function getUnitsSoldInLast30Days(): Promise<Map<string, number>> {
+  const now = new Date()
+  const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000)
+  const sales = await Payment.aggregate<{ _id: mongoose.Types.ObjectId; unitsSold: number }>([
+    {
+      $match: {
+        status: 'paid',
+        paidAt: { $gte: cutoff, $lte: now },
+        transactionReference: { $type: 'string', $ne: '' },
+      },
+    },
+    {
+      $lookup: {
+        from: Order.collection.name,
+        localField: 'orderId',
+        foreignField: '_id',
+        as: 'order',
+      },
+    },
+    { $unwind: '$order' },
+    {
+      $match: {
+        'order.fulfillmentStatus': { $ne: 'cancelled' },
+        $expr: {
+          $eq: [
+            { $round: [{ $multiply: ['$amount', 100] }, 0] },
+            { $round: [{ $multiply: ['$order.total', 100] }, 0] },
+          ],
+        },
+      },
+    },
+    { $unwind: '$order.items' },
+    {
+      $group: {
+        _id: '$order.items.productId',
+        unitsSold: { $sum: '$order.items.quantity' },
+      },
+    },
+  ]).exec()
+  return new Map(sales.map((sale) => [sale._id.toString(), sale.unitsSold]))
+}
+
+function applyDynamicBadges<T extends BadgeProduct>(
+  products: T[],
+  unitsSoldByProduct: ReadonlyMap<string, number>,
+): Array<Omit<T, 'badge'> & { badge?: ProductBadge }> {
+  const now = Date.now()
+  const newProductCutoff = now - 30 * 24 * 60 * 60 * 1000
+  const eligibleProducts = products.filter((product) => (
+    product.isActive
+    && typeof product.inventory === 'number'
+    && Number.isFinite(product.inventory)
+    && product.createdAt !== undefined
+    && Number.isFinite(new Date(product.createdAt).getTime())
+  ))
+  const bestsellerIds = new Set(
+    eligibleProducts
+      .filter((product) => (unitsSoldByProduct.get(String(product._id)) ?? 0) >= 5)
+      .sort((left, right) => (
+        (unitsSoldByProduct.get(String(right._id)) ?? 0) - (unitsSoldByProduct.get(String(left._id)) ?? 0)
+        || String(left._id).localeCompare(String(right._id))
+      ))
+      .slice(0, 5)
+      .map((product) => String(product._id)),
+  )
 
   return products.map((product) => {
-    const createdAt = new Date(product.createdAt).getTime()
-    let badge: 'Bestseller' | 'New' | 'Limited' | undefined
-    if (product.isActive && createdAt >= newProductCutoff) badge = 'New'
-    else if (product.isActive && product.inventory === lowestStock) badge = 'Bestseller'
-    else if (product.isActive && product.inventory <= 5) badge = 'Limited'
+    if (!product.isActive) return { ...product, badge: undefined }
+    const createdAt = product.createdAt === undefined ? Number.NaN : new Date(product.createdAt).getTime()
+    if (
+      typeof product.inventory !== 'number'
+      || !Number.isFinite(product.inventory)
+      || !Number.isFinite(createdAt)
+    ) {
+      return { ...product, badge: product.badge ?? undefined }
+    }
+
+    let badge: ProductBadge | undefined
+    if (product.inventory <= 5) badge = 'Limited'
+    else if (bestsellerIds.has(String(product._id))) badge = 'Bestseller'
+    else if (createdAt >= newProductCutoff && createdAt <= now) badge = 'New'
     return { ...product, badge }
   })
 }
 
 export async function listActiveProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
-    const products = await Product.find({ isActive: true }).populate('categoryId', 'categoryName').sort({ createdAt: 1 }).lean().exec()
-    response.json({ products: applyDynamicBadges(products).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? 'Curious' })) })
+    const [products, unitsSoldByProduct] = await Promise.all([
+      Product.find({ isActive: true }).populate('categoryId', 'categoryName').sort({ createdAt: 1 }).lean().exec(),
+      getUnitsSoldInLast30Days(),
+    ])
+    response.json({ products: applyDynamicBadges(products, unitsSoldByProduct).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? 'Curious' })) })
   } catch (error: unknown) {
     next(error)
   }
@@ -31,8 +112,11 @@ export async function listActiveProducts(_request: Request, response: Response, 
 
 export async function listAdminProducts(_request: Request, response: Response, next: NextFunction): Promise<void> {
   try {
-    const products = await Product.find().populate('categoryId', 'categoryName').sort({ createdAt: -1 }).lean().exec()
-    response.json({ products: applyDynamicBadges(products).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? '' })) })
+    const [products, unitsSoldByProduct] = await Promise.all([
+      Product.find().populate('categoryId', 'categoryName').sort({ createdAt: -1 }).lean().exec(),
+      getUnitsSoldInLast30Days(),
+    ])
+    response.json({ products: applyDynamicBadges(products, unitsSoldByProduct).map((product) => ({ ...product, category: (product.categoryId as { categoryName?: string } | null)?.categoryName ?? '' })) })
   } catch (error: unknown) {
     next(error)
   }
@@ -70,7 +154,8 @@ export async function createProduct(request: Request, response: Response, next: 
       createdBy: user.id,
     }
     const product = await Product.create(productData)
-    response.status(201).json({ product: { ...product.toObject(), badge: 'New' } })
+    const [dynamicProduct] = applyDynamicBadges([product.toObject()], new Map())
+    response.status(201).json({ product: { ...product.toObject(), badge: dynamicProduct.badge } })
   } catch (error: unknown) {
     next(error) }}
 
@@ -107,8 +192,11 @@ export async function updateProduct(request: Request, response: Response, next: 
     if (!product) {
       response.status(404).json({ message: 'Product not found.' })
       return }
-    const activeProducts = await Product.find({ isActive: true }).lean().exec()
-    const badge = applyDynamicBadges(activeProducts).find((item) => String(item._id) === productId)?.badge
+    const [activeProducts, unitsSoldByProduct] = await Promise.all([
+      Product.find({ isActive: true }).lean().exec(),
+      getUnitsSoldInLast30Days(),
+    ])
+    const badge = applyDynamicBadges(activeProducts, unitsSoldByProduct).find((item) => String(item._id) === productId)?.badge
     response.json({ product: { ...product.toObject(), badge } })
   } catch (error: unknown) {
     next(error)  }}
